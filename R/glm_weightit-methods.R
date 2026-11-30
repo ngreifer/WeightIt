@@ -868,9 +868,11 @@ estfun.glm_weightit <- function(x, asympt = NULL, ...) {
       }
     }
 
-    #Using formula from Wooldridge (2010) p. 419
+    #Using formula from Wooldridge (2010) p. 419. `H_treat` has one row per estimating
+    #equation, so it enters transposed; the untransposed form is right only for a
+    #symmetric Jacobian, which multi-category CBPS for the ATE does not have
     psi_b <- psi_b + psi_treat(btreat, Xtreat, A, SW) %*%
-      .solve_hessian(-H_treat, t(H_out_treat), model = "weights")
+      .solve_hessian(-t(H_treat), t(H_out_treat), model = "weights")
   }
   else if (is_not_null(Mparts.list)) {
     # Mparts.list from weightitMSM() or weightit()
@@ -932,9 +934,11 @@ estfun.glm_weightit <- function(x, asympt = NULL, ...) {
       }, .x = unlist(btreat.list))
     }
 
-    #Using formula from Wooldridge (2010) p. 419
+    #Using formula from Wooldridge (2010) p. 419. `H_treat` has one row per estimating
+    #equation, so it enters transposed; the untransposed form is right only for a
+    #symmetric Jacobian, which multi-category CBPS for the ATE does not have
     psi_b <- psi_b + psi_treat(btreat.list, Xtreat.list, A.list, SW) %*%
-      .solve_hessian(-H_treat, t(H_out_treat), model = "weights")
+      .solve_hessian(-t(H_treat), t(H_out_treat), model = "weights")
   }
 
   colnames(psi_b) <- names(aliased)[!aliased]

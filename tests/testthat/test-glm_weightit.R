@@ -498,3 +498,49 @@ test_that("sandwich functions follow the fit's vcov", {
                              vcov = "HC0")
   expect_equal(sandwich::sandwich(fit_m), vcov(fit_m), tolerance = eps)
 })
+
+test_that("M-estimation is correct when the weighting model's Jacobian is asymmetric", {
+  skip_on_cran()
+  skip_if_not_installed("sandwich")
+
+  eps <- if (capabilities("long.double")) 1e-5 else 1e-3
+
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))
+
+  # The balance conditions of multi-category CBPS for the ATE have a Jacobian that
+  # is not symmetric. The correction for estimating the weights used to invert the
+  # Jacobian where its transpose belongs, which is only right for a symmetric one
+  # (e.g., a maximum likelihood Hessian), so the standard errors were wrong.
+  W <- weightit(Am ~ X1 + X2 + X3 + X4 + X5, data = test_data, method = "cbps")
+
+  M <- attr(W, "Mparts")
+  SW <- W$s.weights
+  bt <- M$btreat
+
+  J <- .gradient(function(b) colSums(M$psi_treat(b, M$Xtreat, M$A, SW)), .x = bt)
+
+  # Otherwise this test could not detect the bug
+  expect_gt(max(abs(J - t(J))) / max(abs(J)), .01)
+
+  fit <- glm_weightit(Y_C ~ Am, data = test_data, weightit = W)
+
+  # The sandwich over the full stacked system of treatment and outcome equations
+  Xo <- model.matrix(fit)
+  Y <- test_data$Y_C
+  k <- length(bt)
+
+  psi_all <- function(theta) {
+    w <- M$wfun(theta[seq_len(k)], M$Xtreat, M$A)
+    cbind(M$psi_treat(theta[seq_len(k)], M$Xtreat, M$A, SW),
+          w * SW * (Y - drop(Xo %*% theta[-seq_len(k)])) * Xo)
+  }
+
+  theta <- c(bt, coef(fit))
+
+  bread_inv <- solve(.gradient(function(t) colSums(psi_all(t)), .x = theta))
+  V <- bread_inv %*% crossprod(psi_all(theta)) %*% t(bread_inv)
+  V_out <- V[-seq_len(k), -seq_len(k)]
+
+  expect_equal(vcov(fit), V_out, tolerance = eps, ignore_attr = TRUE)
+  expect_equal(sandwich::sandwich(fit), V_out, tolerance = eps, ignore_attr = TRUE)
+})
