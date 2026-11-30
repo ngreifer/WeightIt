@@ -28,7 +28,10 @@
 #' The following estimands are allowed: ATE, ATT, and ATC. When the ATE is requested,
 #' estimation is performed once for each treatment group. When the ATT is
 #' requested, estimation is performed once for each non-focal (i.e., control)
-#' group.
+#' group. For the ATE, requiring the weighted covariate means in each treatment
+#' group to equal those in the full sample corresponds to the balancing
+#' estimator for multi-category treatments described by Lee, Ma, and De Luna
+#' (2025).
 #'
 #' ## Continuous Treatments
 #'
@@ -117,6 +120,10 @@
 #' ## `estimand = "ATT"`
 #'
 #' Sant'Anna, P. H. C., & Zhao, J. (2020). Doubly robust difference-in-differences estimators. *Journal of Econometrics*, 219(1), 101–122. \doi{10.1016/j.jeconom.2020.06.003}
+#'
+#' ## Multi-Category Treatments
+#'
+#' Lee, S., Ma, Y., & De Luna, X. (2025). Covariate Balancing for Causal Inference on Categorical and Continuous Treatments. *Econometrics and Statistics*, 33, 304–329. \doi{10.1016/j.ecosta.2022.01.007}
 #'
 #' @examplesIf rlang::is_installed("rootSolve")
 #' data("lalonde", package = "cobalt")
