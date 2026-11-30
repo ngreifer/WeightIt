@@ -361,3 +361,44 @@ test_that("unsolved balance conditions are reported rather than silently returne
   # one of the four above must exercise the warning path; otherwise this test is vacuous
   expect_gt(n_warned, 0L)
 })
+
+test_that("unsolvable conditions do not collapse continuous weights", {
+  skip_on_cran()
+  skip_if_not_installed("cobalt")
+
+  # With a heteroskedastic treatment, the homoskedastic model's balance conditions
+  # often have no solution. The marginal mean and variance of the treatment (the
+  # numerator of the weights) used to be optimized over along with the coefficients,
+  # and in some such samples the optimizer shrank the marginal variance until every
+  # weight was 0, which satisfies the balance conditions trivially. Both samples below
+  # gave all-zero weights before the numerator was fixed at its sample values.
+  set.seed(167)
+  n <- 1000
+  X <- matrix(rnorm(n * 4L), n, dimnames = list(NULL, paste0("X", 1:4)))
+  A <- drop(1 + X %*% c(.6, -.4, .3, .5)) + exp(.5 * X[, 1L]) * rnorm(n)
+  d <- data.frame(A, X)
+
+  expect_warning({
+    W <- weightit(A ~ X1 + X2 + X3 + X4, data = d, method = "cbps")
+  }, "could not be solved")
+
+  expect_true(all(is.finite(W$weights) & W$weights > 0))
+  expect_gt(ESS(W$weights), n / 10)
+  expect_lt(max(abs(cobalt::col_w_cov(W$covs, W$treat, W$weights, std = TRUE))),
+            max(abs(cobalt::col_w_cov(W$covs, W$treat, std = TRUE))))
+
+  set.seed(7)
+  n <- 500
+  d <- data.frame(X1 = rnorm(n), X2 = rnorm(n))
+  d$A1 <- .5 * d$X1 - .4 * d$X2 + exp(.5 * d$X1) * rnorm(n)
+  d$L <- .5 * d$A1 + rnorm(n)
+  d$A2 <- .4 * d$L + .3 * d$X1 + .3 * d$A1 + exp(.5 * d$L) * rnorm(n)
+
+  expect_warning({
+    W <- weightitMSM(list(A1 ~ X1 + X2, A2 ~ X1 + X2 + A1 + L), data = d,
+                     method = "cbps")
+  }, "could not be solved")
+
+  expect_true(all(is.finite(W$weights) & W$weights > 0))
+  expect_gt(ESS(W$weights), n / 10)
+})

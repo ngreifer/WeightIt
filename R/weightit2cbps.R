@@ -140,12 +140,11 @@
 #' longitudinal treatments, due to a difference in the estimator).
 #' \pkg{WeightIt} supports arbitrary numbers of groups for the multi-category
 #' CBPS and any estimand, whereas \pkg{CBPS} only supports up to four groups and
-#' only the ATE. The implementation of the just-identified CBPS for continuous
-#' treatments also differs from that of \pkg{CBPS}, and departs slightly from
-#' that described by Fong et al. (2018). The treatment mean and treatment
-#' variance are treated as random parameters to be estimated and are included in
-#' the balance moment conditions. In Fong et al. (2018), the treatment mean and
-#' variance are fixed to their empirical counterparts. For continuous treatments
+#' only the ATE. For continuous treatments, the treatment mean and variance used
+#' in the numerator of the weights are fixed to their sample values, as in Fong
+#' et al. (2018). In versions up to 2.2.0, they were estimated along with the
+#' other parameters, which, when the balance conditions could not be solved,
+#' could yield weights that were all 0. For continuous treatments
 #' with the over-identified CBPS, \pkg{WeightIt} and \pkg{CBPS} use different
 #' methods of specifying the GMM variance matrix, which may lead to differing
 #' results.
@@ -1212,24 +1211,34 @@ weightit2cbps.cont <- function(covs, treat, s.weights, subset, missing, verbose,
 
   squish_tol <- 50
 
-  # Balance condition
-  psi_bal <- function(B, Xm, Xb = Xm, A, SW) {
-    un_s2 <- exp(B[1L])
-    un_p <- B[2L]
-    log.dens.num <- squish(dnorm(A, un_p, sqrt(un_s2), log = TRUE),
-                           lo = -Inf, hi = squish_tol)
+  #The marginal mean and variance of the treatment (the numerator of the weights)
+  #are set to their sample values rather than optimized over. At an exact solution
+  #of the balance conditions they take these values anyway. When the balance
+  #conditions cannot be solved, optimizing over them let the optimizer give up
+  #their moment conditions instead, shrinking the marginal variance until every
+  #weight was 0 (or all the weight was on a few units with treatment values near
+  #the mean), which balances the covariates trivially.
+  un_p <- mean_fast(s.weights * treat)
+  un_s2 <- mean_fast(s.weights * (treat - un_p)^2)
+  log.dens.num <- squish(dnorm(treat, un_p, sqrt(un_s2), log = TRUE),
+                         lo = -Inf, hi = squish_tol)
 
-    s2 <- exp(B[3L])
-    p <- drop(Xm %*% B[-(1:3)])
+  get_w <- function(B, Xm, A) {
+    s2 <- exp(B[1L])
+    p <- drop(Xm %*% B[-1L])
     log.dens.denom <- squish(dnorm(A, p, sqrt(s2), log = TRUE),
                              lo = -squish_tol, hi = Inf)
 
-    w <- exp(log.dens.num - log.dens.denom)
+    exp(log.dens.num - log.dens.denom)
+  }
 
-    cbind(SW * (A - un_p)^2 - un_s2,
-          SW * (A - un_p),
-          SW * (A - p)^2 - s2,
-          SW * w * A * Xb)
+  # Balance condition
+  psi_bal <- function(B, Xm, Xb = Xm, A, SW) {
+    s2 <- exp(B[1L])
+    p <- drop(Xm %*% B[-1L])
+
+    cbind(SW * (A - p)^2 - s2,
+          SW * get_w(B, Xm, A) * A * Xb)
   }
 
   obj_bal <- function(B, Xm, Xb = Xm, A, SW) {
@@ -1239,8 +1248,8 @@ weightit2cbps.cont <- function(covs, treat, s.weights, subset, missing, verbose,
 
   # Initialize coefs using linear regression
   init.fit <- lm.wfit(mod_covs, treat, w = s.weights)
-  par_glm <- c(0, 0, log(var(init.fit$residuals)), init.fit$coefficients)
-  names(par_glm)[1:3] <- c("log(s^2)", "E[A]", "log(s_r^2)")
+  par_glm <- c(`log(s_r^2)` = log(var(init.fit$residuals)),
+               init.fit$coefficients)
 
   # Slightly improve glm coefs to move closer to optimal
   alpha.func <- function(alpha) obj_bal(par_glm * alpha, mod_covs, bal_covs, treat, s.weights)
@@ -1287,15 +1296,11 @@ weightit2cbps.cont <- function(covs, treat, s.weights, subset, missing, verbose,
 
   if (over) {
 
-    #Linear regression score + score for marginal mean + var and conditional var
+    #Linear regression score
     psi_lm <- function(B, Xm, A, SW) {
-      un_s2 <- exp(B[1L])
-      un_p <- B[2L]
-      s2 <- exp(B[3L])
+      p <- drop(Xm %*% B[-1L])
 
-      p <- drop(Xm %*% B[-(1:3)])
-
-      cbind(SW * (A - p) * Xm)
+      SW * (A - p) * Xm
     }
 
     # Combine LR and balance
@@ -1349,17 +1354,7 @@ weightit2cbps.cont <- function(covs, treat, s.weights, subset, missing, verbose,
 
   .check_cbps_converged(out, over)
 
-  un_s2 <- exp(par_out[1L])
-  un_p <- par_out[2L]
-  log.dens.num <- squish(dnorm(treat, un_p, sqrt(un_s2), log = TRUE),
-                         lo = -Inf, hi = squish_tol)
-
-  s2 <- exp(par_out[3L])
-  p <- drop(mod_covs %*% par_out[-(1:3)])
-  log.dens.denom <- squish(dnorm(treat, p, sqrt(s2), log = TRUE),
-                           lo = -squish_tol, hi = Inf)
-
-  w <- exp(log.dens.num - log.dens.denom)
+  w <- get_w(par_out, mod_covs, treat)
 
   Mparts <- NULL
 
@@ -1518,7 +1513,7 @@ weightitMSM2cbps <- function(covs.list, treat.list, s.weights, subset, missing, 
       binary = seq_col(covs.list[[i]]),
       `multi-category` =,
       multinomial = seq_len((nlevels(treat.list[[i]]) - 1L) * ncol(covs.list[[i]])),
-      continuous = seq_len(3L + ncol(covs.list[[i]])),
+      continuous = seq_len(1L + ncol(covs.list[[i]])),
       censoring = if (degenerate[i]) integer() else seq_col(covs.list[[i]])
     )
   }
@@ -1621,45 +1616,50 @@ weightitMSM2cbps <- function(covs.list, treat.list, s.weights, subset, missing, 
     }
     else if (treat.types[i] == "continuous") {
       get_p[[i]] <- function(B, X, A) {
-        drop(X %*% B[-(1:3)])
+        drop(X %*% B[-1L])
       }
 
-      get_w[[i]] <- function(p, A, B) {
-        un_s2 <- exp(B[1L])
-        un_p <- B[2L]
-
+      #The marginal mean and variance of the treatment (the numerator of the
+      #weights) are set to their values among the units under observation rather
+      #than optimized over; see `weightit2cbps.cont()`. `local()` gives each time
+      #point's function its own copy.
+      get_w[[i]] <- local({
+        A <- treat.list[[i]]
         ar <- !is.na(A)
+
+        un_p <- sum(s.weights[ar] * A[ar]) / sum(s.weights[ar])
+        un_s2 <- sum(s.weights[ar] * (A[ar] - un_p)^2) / sum(ar)
 
         log.dens.num <- squish(dnorm(A, un_p, sqrt(un_s2), log = TRUE),
                                lo = -Inf, hi = squish_tol)
 
-        s2 <- exp(B[3L])
-        log.dens.denom <- squish(dnorm(A, p, sqrt(s2), log = TRUE),
-                                 lo = -squish_tol, hi = Inf)
+        function(p, A, B) {
+          ar <- !is.na(A)
 
-        #1 outside the risk set; see the binary case
-        w <- rep.int(1, length(A))
-        w[ar] <- exp(log.dens.num[ar] - log.dens.denom[ar])
+          s2 <- exp(B[1L])
+          log.dens.denom <- squish(dnorm(A, p, sqrt(s2), log = TRUE),
+                                   lo = -squish_tol, hi = Inf)
 
-        w
-      }
+          #1 outside the risk set; see the binary case
+          w <- rep.int(1, length(A))
+          w[ar] <- exp(log.dens.num[ar] - log.dens.denom[ar])
+
+          w
+        }
+      })
 
       get_psi_bal[[i]] <- function(w, B, X, A, SW) {
-        un_s2 <- exp(B[1L])
-        un_p <- B[2L]
-        s2 <- exp(B[3L])
-        p <- drop(X %*% B[-(1:3)])
+        s2 <- exp(B[1L])
+        p <- drop(X %*% B[-1L])
 
         ar <- !is.na(A)
 
-        #The treatment-moment columns do not involve `X`, so unlike the other
+        #The residual variance column does not involve `X`, so unlike the other
         #treatment types the rows outside the risk set have to be zeroed
         #explicitly rather than relying on `X == 0`
-        A[!ar] <- un_p
+        A[!ar] <- 0
 
         out <- cbind(
-          SW * (A - un_p)^2 - un_s2,
-          SW * (A - un_p),
           SW * (A - p)^2 - s2,
           SW * w * A * X)
 
@@ -1672,9 +1672,8 @@ weightitMSM2cbps <- function(covs.list, treat.list, s.weights, subset, missing, 
         ar <- !is.na(A)
 
         init.fit <- lm.wfit(X[ar, , drop = FALSE], A[ar], w = SW[ar])
-        b <- c(0, 0, log(var(init.fit$residuals)), init.fit$coefficients)
-        names(b)[1:3] <- c("log(s^2)", "E[A]", "log(s_r^2)")
-        b
+        c(`log(s_r^2)` = log(var(init.fit$residuals)),
+          init.fit$coefficients)
       }
     }
     else if (treat.types[i] == "censoring") {
