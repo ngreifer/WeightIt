@@ -16,6 +16,17 @@
   other parameters. Results are unchanged when the balance conditions
   are solved and may differ slightly otherwise.
 
+- Fixed a bug in the M-estimation-based standard errors of
+  [`glm_weightit()`](https://ngreifer.github.io/WeightIt/reference/glm_weightit.md)
+  and the other outcome model functions, and in the output of
+  [`sandwich::estfun()`](https://zeileis.codeberg.page/sandwich/reference/estfun.html),
+  after `method = "cbps"` with a multi-category treatment and
+  `estimand = "ATE"`. The adjustment for estimation of the weights was
+  correct only when the Jacobian of the weighting model’s estimating
+  equations is symmetric, which it is for the other methods that support
+  M-estimation but not for this one. Standard errors will change, in
+  some cases noticeably.
+
 ## *WeightIt* 2.2.0
 
 CRAN release: 2026-11-23
