@@ -4,6 +4,10 @@
 
 ## To Do
 
+- [ ] Consider pairing the residual variance in continuous `method = "cbps"` with the weighted marginal variance of the treatment (Yiu & Su, 2018, eq. 9) instead of the unweighted residual variance: the solve rate rose from .37 to .94 in a correctly specified design at n = 1000, with similar bias and RMSE, and the estimator is unchanged whenever the current one solves. See `_dev/cbps-ls-notes.md` (2026-11-30).
+
+- [ ] Location-scale CBPS with marginal balance (prototype in `_dev/cbps-ls-trial.R`, simulation `_dev/cbps-ls-sim.R`, notes `_dev/cbps-ls-notes.md`): just identified and works as designed, but not better than entropy balancing overall (lower ESS; best under heteroskedasticity, worst with a misspecified mean). Open questions are in the notes. The checkpoint directory `_dev/cbps-ls-sim-parts/` can be deleted (2026-11-30).
+
 - [ ] On hold (2026-11-18): support for shift interventions and other modified treatment policies. `_dev/plan-modified-treatment-policies.md` has the design (a `.shift()` marker, balance against the shifted sample in *cobalt*, single-shift contrasts in *WeightIt*, curves and the ADE left to *adrftools*, and a worked example of ADE weights, including energy-kernel ones), and `_dev/mtp-checks.R` holds the numerical checks it cites. No package code has been changed.
 
 - [ ] When the first *cobalt* release after 5.0.0 reaches CRAN, pass the candidate weights to `cobalt::bal.compute()` as one matrix instead of one column at a time. That release lets `bal.compute()` take a matrix of weights (one column per set of weights) and return one value per column. For `energy.dist`, `kernel.dist`, `distance.cov`, and `distance.cor`, it computes every column in a single matrix product, which is faster than `apply()` and avoids `future.apply::future_apply()` copying the n x n matrix in the `bal.init()` object to every worker (about 500MB per worker with 8000 units). The call sites are the `apply()`/`future_apply()` pairs in `R/weightit2gbm.R` (currently lines 591/594, 639/642, 995/998, and 1033/1036) and `apply(w_mat, 2L, cobalt::bal.compute, x = init)` in `R/weightit2super.R` (currently lines 684 and 749). For the other statistics, `bal.compute()` loops over the columns sequentially, so the `future_apply()` path may still be faster for them when a parallel plan is set; benchmark before removing it. Raise the *cobalt* requirement in `DESCRIPTION` to that release, and check *cobalt*'s NEWS for its version number.
@@ -13,6 +17,8 @@
 - [ ] Review the notes in `_dev/weighting-methods-vignette-notes.md` and decide on the open questions about `vignette("weighting-methods")`.
 
 ## Done
+
+- [x] Fix M-estimation in `glm_weightit()` and `estfun()` for weighting models whose estimating equations have an asymmetric Jacobian: the correction for estimating the weights inverted the treatment Jacobian where its transpose belongs. Of the existing methods, only multi-category CBPS with the ATE was affected (on `lalonde`, `re78 ~ race`, SEs about 40% too large: 1048 against 743 for `racewhite`). Fixed at the four sites in `R/glm_weightit_helpers.R` and `R/glm_weightit-methods.R`; regression test in `test-glm_weightit.R` against a hand-built sandwich (fails on the old code); NEWS item. The M-estimation test files pass, apart from the unrelated `test-censoring.R:2037` failure. Details in `_dev/cbps-ls-notes.md` (2026-11-30).
 
 - [x] Submit *WeightIt* 2.2.0 to CRAN. It is on CRAN (confirmed by the user, 2026-11-30), and `DESCRIPTION` has been bumped to the development version 2.2.0.9000; NEWS has a new development-version section. The preparation is described in `_dev/pre-cran-review-notes.md`.
 
