@@ -51,7 +51,7 @@ specification.
 
 ``` r
 library("cobalt")
-#>  cobalt (Version 5.0.0, Build Date: 2026-08-25)
+#>  cobalt (Version 5.1.0, Build Date: 2026-11-24)
 data("lalonde", package = "cobalt")
 
 #Balancing covariates between treatment groups (binary)

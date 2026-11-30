@@ -1,5 +1,21 @@
 # Changelog
 
+## *WeightIt* (development version)
+
+- Fixed a bug when using `method = "cbps"` with a continuous treatment
+  in
+  [`weightit()`](https://ngreifer.github.io/WeightIt/reference/weightit.md)
+  or
+  [`weightitMSM()`](https://ngreifer.github.io/WeightIt/reference/weightitMSM.md),
+  in which the weights could all be 0, or nearly all the weight could
+  fall on a single unit, when the balance conditions could not be solved
+  (e.g., when the variance of the treatment depends on the covariates).
+  The marginal mean and variance of the treatment, which form the
+  numerator of the weights, are now fixed at their sample values, as
+  described by Fong et al. (2018), rather than estimated along with the
+  other parameters. Results are unchanged when the balance conditions
+  are solved and may differ slightly otherwise.
+
 ## *WeightIt* 2.2.0
 
 CRAN release: 2026-11-23

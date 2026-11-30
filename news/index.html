@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">WeightIt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,6 +51,11 @@
       <small>Source: <a href="https://github.com/ngreifer/WeightIt/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="weightit-development-version">
+<em>WeightIt</em> (development version)<a class="anchor" aria-label="anchor" href="#weightit-development-version"></a></h2>
+<ul><li>Fixed a bug when using <code>method = "cbps"</code> with a continuous treatment in <code><a href="../reference/weightit.html">weightit()</a></code> or <code><a href="../reference/weightitMSM.html">weightitMSM()</a></code>, in which the weights could all be 0, or nearly all the weight could fall on a single unit, when the balance conditions could not be solved (e.g., when the variance of the treatment depends on the covariates). The marginal mean and variance of the treatment, which form the numerator of the weights, are now fixed at their sample values, as described by Fong et al. (2018), rather than estimated along with the other parameters. Results are unchanged when the balance conditions are solved and may differ slightly otherwise.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2.2.0" id="weightit-220">
 <em>WeightIt</em> 2.2.0<a class="anchor" aria-label="anchor" href="#weightit-220"></a></h2><p class="text-muted">CRAN release: 2026-11-23</p>

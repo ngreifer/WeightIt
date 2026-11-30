@@ -130,14 +130,16 @@ A set of weights is judged by the balance it achieves and by the
 precision it retains, and the search for a weighting specification is a
 search for weights that do well on both.
 
-**Balance.** The purpose of the weights is to remove the association
-between the treatment and the covariates, so the first criterion is the
-degree to which they do so, which is known as covariate balance. For
-binary and multi-category treatments, balance is assessed by comparing
-the weighted distribution of each covariate across treatment groups and
-against the target population, using statistics such as standardized
-mean differences, variance ratios, and Kolmogorov-Smirnov statistics
-([Austin 2009](#ref-austin2009); [Harder et al.
+#### Balance
+
+The purpose of the weights is to remove the association between the
+treatment and the covariates, so the first criterion is the degree to
+which they do so, which is known as covariate balance. For binary and
+multi-category treatments, balance is assessed by comparing the weighted
+distribution of each covariate across treatment groups and against the
+target population, using statistics such as standardized mean
+differences, variance ratios, and Kolmogorov-Smirnov statistics ([Austin
+2009](#ref-austin2009); [Harder et al.
 2010](#ref-harderPropensityScoreTechniques2010); [Austin and Stuart
 2015](#ref-austinMovingBestPractice2015)). For continuous treatments,
 balance is assessed by the weighted correlation between the treatment
@@ -158,13 +160,14 @@ its job; the fit of the propensity score model is only weakly related to
 the bias of the resulting estimate ([Wyss et al.
 2014](#ref-wyssRolePredictionModeling2014)).
 
-**Effective sample size.** Weights that vary across units reduce the
-precision of the weighted estimate relative to an unweighted estimate
-from the same number of units. The effective sample size (ESS)
-summarizes this loss as the size of an unweighted sample with
-approximately the same precision as the weighted sample, computed within
-each treatment group as \\\text{ESS} = \frac{\left(\sum_i
-w_i\right)^2}{\sum_i w_i^2}\\ ([McCaffrey et al.
+#### Effective Sample Size
+
+Weights that vary across units reduce the precision of the weighted
+estimate relative to an unweighted estimate from the same number of
+units. The effective sample size (ESS) summarizes this loss as the size
+of an unweighted sample with approximately the same precision as the
+weighted sample, computed within each treatment group as \\\text{ESS} =
+\frac{\left(\sum_i w_i\right)^2}{\sum_i w_i^2}\\ ([McCaffrey et al.
 2004](#ref-mccaffrey2004); [Shook-Sa and Hudgens
 2022](#ref-shook-saPowerSampleSize2022)). The ESS equals the sample size
 when all the weights are equal and falls toward 1 as a few units come to
@@ -292,12 +295,13 @@ variable supplied in `formula`, and it determines how the propensity
 score is defined, how the weights are formed from it, and how balance is
 assessed.
 
-**Binary treatments.** For a binary treatment, the propensity score is
-the probability of being treated given the covariates, and the weights
-are those in the table above. For methods that estimate a propensity
-score, it is returned in the `ps` component of the `weightit` object.
-Which value of the treatment is considered the treated group is
-determined by
+#### Binary treatments
+
+For a binary treatment, the propensity score is the probability of being
+treated given the covariates, and the weights are those in the table
+above. For methods that estimate a propensity score, it is returned in
+the `ps` component of the `weightit` object. Which value of the
+treatment is considered the treated group is determined by
 [`weightit()`](https://ngreifer.github.io/WeightIt/reference/weightit.md)
 using a set of heuristics described at
 [`?weightit`](https://ngreifer.github.io/WeightIt/reference/weightit.md),
@@ -305,20 +309,22 @@ and it can be set directly with the `focal` argument when the ATT or ATC
 is requested; it is safest to code the treatment as 0 for control and 1
 for treated.
 
-**Multi-category treatments.** For a treatment with more than two
-levels, the propensity score generalizes to the vector of probabilities
-of receiving each level, \\p_a(X) = P(A = a \| X)\\ for each level
-\\a\\, which Imbens ([2000](#ref-imbensRolePropensityScore2000)) calls
-the generalized propensity score. The weights take the same form as for
-a binary treatment, \\w_i = h(X_i)/p\_{A_i}(X_i)\\, with the denominator
-being the probability of receiving the level actually received. For the
-ATE, \\h(X) = 1\\, so each group is weighted to resemble the full
-sample. For the ATT, one level is designated the focal group using
-`focal`, \\h(X) = p_f(X)\\ for that level \\f\\, and each of the other
-groups is weighted to resemble the focal group, which is left
-unweighted; the estimand is then the effect of each non-focal treatment
-relative to the focal treatment among units who received the focal
-treatment. The generalized overlap weights of Li and Li
+#### Multi-category treatments
+
+For a treatment with more than two levels, the propensity score
+generalizes to the vector of probabilities of receiving each level,
+\\p_a(X) = P(A = a \| X)\\ for each level \\a\\, which Imbens
+([2000](#ref-imbensRolePropensityScore2000)) calls the generalized
+propensity score. The weights take the same form as for a binary
+treatment, \\w_i = h(X_i)/p\_{A_i}(X_i)\\, with the denominator being
+the probability of receiving the level actually received. For the ATE,
+\\h(X) = 1\\, so each group is weighted to resemble the full sample. For
+the ATT, one level is designated the focal group using `focal`, \\h(X) =
+p_f(X)\\ for that level \\f\\, and each of the other groups is weighted
+to resemble the focal group, which is left unweighted; the estimand is
+then the effect of each non-focal treatment relative to the focal
+treatment among units who received the focal treatment. The generalized
+overlap weights of Li and Li
 ([2019](#ref-liPropensityScoreWeighting2019)) extend the ATO with \\h(X)
 = 1/\sum_a 1/p_a(X)\\, the harmonic mean of the generalized propensity
 scores, and the matching weights of Yoshida et al.
@@ -337,14 +343,16 @@ regression model. Effect estimation after weighting for a multi-category
 treatment is described in
 [`vignette("estimating-effects")`](https://ngreifer.github.io/WeightIt/articles/estimating-effects.md).
 
-**Continuous treatments.** For a continuous treatment, there is no
-probability of treatment to invert. The generalized propensity score is
-instead the conditional density of the treatment given the covariates,
-\\f\_{A\|X}(a \| X)\\, evaluated at each unit’s observed treatment value
-([Hirano and Imbens 2005](#ref-hiranoPropensityScoreContinuous2005);
-[Imai and Van Dyk 2004](#ref-imaiCausalInferenceGeneral2004)), and the
-weights are \\w_i = \frac{f_A(A_i)}{f\_{A\|X}(A_i \| X_i)}\\ where
-\\f_A(a)\\ is the marginal density of the treatment ([Robins et al.
+#### Continuous treatments
+
+For a continuous treatment, there is no probability of treatment to
+invert. The generalized propensity score is instead the conditional
+density of the treatment given the covariates, \\f\_{A\|X}(a \| X)\\,
+evaluated at each unit’s observed treatment value ([Hirano and Imbens
+2005](#ref-hiranoPropensityScoreContinuous2005); [Imai and Van Dyk
+2004](#ref-imaiCausalInferenceGeneral2004)), and the weights are \\w_i =
+\frac{f_A(A_i)}{f\_{A\|X}(A_i \| X_i)}\\ where \\f_A(a)\\ is the
+marginal density of the treatment ([Robins et al.
 2000](#ref-robinsMarginalStructuralModels2000)). In the weighted sample,
 the treatment is independent of the covariates, and the estimand is the
 average dose-response function, \\E\[Y(a)\]\\ as a function of the dose
@@ -539,9 +547,7 @@ is balanced to the target. For continuous treatments, the method of Fong
 et al. ([2018](#ref-fongCovariateBalancingPropensity2018)) estimates the
 parameters of a linear regression model for the treatment so that the
 weighted correlations between the treatment and the covariates are 0,
-with the normal density used to form the weights; the *WeightIt*
-implementation departs slightly from theirs in treating the treatment
-mean and variance as parameters to be estimated. M-estimation is
+with the normal density used to form the weights. M-estimation is
 supported for the just-identified CBPS with binary and multi-category
 treatments. In simulations, CBPS has been found to balance the
 covariates better and yield less biased estimates than maximum
@@ -596,7 +602,14 @@ covariates within each treatment group, a form of double robustness that
 the other two methods have only under narrower conditions (for the ATT
 in the case of entropy balancing, and when there is no effect
 modification by the covariates in the case of the just-identified CBPS).
-This additional guarantee comes at some potential cost in precision.
+For multi-category treatments and the ATE, balancing each treatment
+group to the full sample corresponds to the estimator of Lee et al.
+([2025](#ref-leeCovariateBalancingCausal2025a)), who show that it is
+consistent if either the propensity score model is correctly specified
+or the outcome model in each treatment group is linear in the balanced
+terms (and the propensity score model is sufficiently flexible), and
+that it attains the semiparametric efficiency bound when both hold. This
+additional guarantee comes at some potential cost in precision.
 
 ### Machine Learning Methods
 
@@ -1194,24 +1207,40 @@ GBM, SuperLearner, and energy balancing with large samples. See
 [`vignette("estimating-effects")`](https://ngreifer.github.io/WeightIt/articles/estimating-effects.md)
 for details.
 
-Within these constraints, a reasonable strategy is to begin with
-`method = "glm"`, which is fast and serves as a benchmark, and to assess
-balance. If the covariate means are imbalanced, an optimization-based
-method that guarantees mean balance, such as entropy balancing, or a
-parametric method with the same guarantee, such as the just-identified
-CBPS or IPT, will remove that imbalance directly, usually with a smaller
-loss in ESS than refitting the logistic regression model repeatedly
-would achieve. If the means are balanced but the variances,
-distributions, or interactions are not, higher moments and interactions
-can be added to the balance constraints with `moments` and `int`, or
-energy or CFD balancing can be used to balance the whole joint
-distribution. Machine learning methods are most useful when the
-covariates are numerous and their relationship to the treatment is
-likely to involve nonlinearities and interactions that are hard to
-anticipate; GBM with balance-based tuning is the most studied of them,
-SuperLearner protects against choosing a single poor model, and BART
-requires the least tuning. Their weights should always be checked for
-balance and extremity, and calibration should be considered.
+Within these constraints, `method = "glm"` is a reasonable place to
+begin, since it is fast and its results serve as a benchmark against
+which other methods can be judged. Adequate balance with it is not a
+reason to stop, however: if another method yields better balance and a
+larger ESS, that method should generally be preferred, even when the
+weights from `method = "glm"` were acceptable. If the covariate means
+are imbalanced, an optimization-based method that guarantees mean
+balance, such as entropy balancing, or a parametric method with the same
+guarantee, such as the just-identified CBPS or IPT, will remove that
+imbalance directly, usually with a smaller loss in ESS than refitting
+the logistic regression model repeatedly would achieve. If the means are
+balanced but the variances, distributions, or interactions are not,
+higher moments and interactions can be added to the balance constraints
+with `moments` and `int`, or energy or CFD balancing can be used to
+balance the whole joint distribution. Machine learning methods are most
+useful when the covariates are numerous and their relationship to the
+treatment is likely to involve nonlinearities and interactions that are
+hard to anticipate; GBM with balance-based tuning is the most studied of
+them, SuperLearner protects against choosing a single poor model, and
+BART requires the least tuning. Their weights should always be checked
+for balance and extremity, and calibration should be considered.
+
+Performance in the sample at hand is not the only consideration. The
+analyst needs to understand a method well enough to specify it sensibly
+and to recognize when it has gone wrong, and the audience needs to
+understand it well enough to trust the results, so a method that is
+familiar and easy to describe has value of its own. Choosing a method
+therefore involves striking a balance among understanding the method,
+communicating it, and its performance. These considerations are best
+used to choose among methods that perform similarly, rather than to
+justify a method that performs clearly worse; a less familiar method
+that yields better balance and a larger ESS is usually worth the effort
+of explaining, and that explanation is made easier by the fact that
+balance and the ESS can be reported in the same terms for every method.
 
 If balance is adequate but the ESS is unacceptably low, the options are
 to relax the balance requirement, as with `tols` in stable balancing
@@ -1300,8 +1329,11 @@ stable balancing weights to maximize the ESS directly, or changing the
 estimand to one with better overlap. Each of these changes returns the
 process to the assessment of balance, since any change to the weights
 can change the balance they achieve. When both balance and the ESS are
-acceptable, the specification is settled, and the effect can be
-estimated as described in
+acceptable, the specification is a candidate, but other methods and
+options can still be tried in search of better balance and a larger ESS.
+The specification used is the one that performs best among those tried,
+weighed against how well it can be understood and communicated, and the
+effect can then be estimated as described in
 [`vignette("estimating-effects")`](https://ngreifer.github.io/WeightIt/articles/estimating-effects.md).
 At no point in this process is the outcome consulted.
 
@@ -1528,6 +1560,11 @@ Medicine* 29 (3): 337–46. <https://doi.org/10.1002/sim.3782>.
 Lee, Brian K., Justin Lessler, and Elizabeth A. Stuart. 2011. “Weight
 Trimming and Propensity Score Weighting.” *PLOS ONE* 6 (3): e18174.
 <https://doi.org/10.1371/journal.pone.0018174>.
+
+Lee, Seong-ho, Yanyuan Ma, and Xavier De Luna. 2025. “Covariate
+Balancing for Causal Inference on Categorical and Continuous
+Treatments.” *Econometrics and Statistics* 33 (January): 304–29.
+<https://doi.org/10.1016/j.ecosta.2022.01.007>.
 
 Li, Fan, and Fan Li. 2019. “Propensity Score Weighting for Causal
 Inference with Multiple Treatments.” *The Annals of Applied Statistics*

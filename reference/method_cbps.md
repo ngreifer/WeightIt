@@ -143,15 +143,14 @@ some cases due to numerical imprecision (or, for continuous and
 longitudinal treatments, due to a difference in the estimator). WeightIt
 supports arbitrary numbers of groups for the multi-category CBPS and any
 estimand, whereas CBPS only supports up to four groups and only the ATE.
-The implementation of the just-identified CBPS for continuous treatments
-also differs from that of CBPS, and departs slightly from that described
-by Fong et al. (2018). The treatment mean and treatment variance are
-treated as random parameters to be estimated and are included in the
-balance moment conditions. In Fong et al. (2018), the treatment mean and
-variance are fixed to their empirical counterparts. For continuous
-treatments with the over-identified CBPS, WeightIt and CBPS use
-different methods of specifying the GMM variance matrix, which may lead
-to differing results.
+For continuous treatments, the treatment mean and variance used in the
+numerator of the weights are fixed to their sample values, as in Fong et
+al. (2018). In versions up to 2.2.0, they were estimated along with the
+other parameters, which, when the balance conditions could not be
+solved, could yield weights that were all 0. For continuous treatments
+with the over-identified CBPS, WeightIt and CBPS use different methods
+of specifying the GMM variance matrix, which may lead to differing
+results.
 
 Note that the default method differs between the two implementations; by
 default WeightIt uses the just-identified CBPS, which is faster to fit,
@@ -552,7 +551,7 @@ cobalt::bal.tab(W3)
 #>             Type Corr.Adj
 #> age      Contin.       -0
 #> educ     Contin.        0
-#> married   Binary        0
+#> married   Binary       -0
 #> nodegree  Binary       -0
 #> re74     Contin.        0
 #> 
