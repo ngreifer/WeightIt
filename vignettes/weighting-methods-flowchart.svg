@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 720" width="790" height="720" role="img" aria-labelledby="fc-title fc-desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#212529">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 740" width="790" height="740" role="img" aria-labelledby="fc-title fc-desc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#212529">
   <title id="fc-title">Choosing a weighting method by assessing balance and effective sample size</title>
-  <desc id="fc-desc">Choose the estimand and identify the treatment type, then estimate weights with a simple method such as method = "glm". Assess balance with cobalt::bal.tab(). If balance is inadequate, target balance more directly by adding moments or interactions, using ebal, ipt, or cbps for exact mean balance, energy or cfd for the whole covariate distribution, or gbm, bart, or super for a flexible propensity score, and reassess balance. If balance is adequate, check the effective sample size with summary(). If the ESS is unacceptable, reduce the variability of the weights by allowing approximate balance with tols, penalizing large weights with lambda or trim(), using optweight to maximize the ESS directly, or changing the estimand, and reassess balance. Once balance and ESS are acceptable, settle on the specification and estimate the effect.</desc>
+  <desc id="fc-desc">Choose the estimand and identify the treatment type, then estimate weights with a simple method such as method = "glm". Assess balance with cobalt::bal.tab(). If balance is inadequate, target balance more directly by adding moments or interactions, using ebal, ipt, or cbps for exact mean balance, energy or cfd for the whole covariate distribution, or gbm, bart, or super for a flexible propensity score, and reassess balance. If balance is adequate, check the effective sample size with summary(). If the ESS is unacceptable, reduce the variability of the weights by allowing approximate balance with tols, penalizing large weights with lambda or trim(), using optweight to maximize the ESS directly, or changing the estimand, and reassess balance. Once balance and ESS are acceptable, compare the specification with other adequate ones, choose among them, and estimate the effect.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#6c757d"/>
@@ -82,7 +82,8 @@
   <line x1="300" y1="600" x2="300" y2="638" stroke="#6c757d" stroke-width="1.5" marker-end="url(#arrow)"/>
   <text x="312" y="624" font-size="12" fill="#6c757d">Yes</text>
 
-  <rect x="120" y="640" width="360" height="60" rx="6" fill="#eef2f5" stroke="#6c757d" stroke-width="1.5"/>
-  <text x="300" y="663" text-anchor="middle">Settle on the specification and estimate</text>
-  <text x="300" y="682" text-anchor="middle">the effect (see <tspan font-family="Menlo, Consolas, monospace" font-size="12">vignette("estimating-effects")</tspan>)</text>
+  <rect x="120" y="640" width="360" height="80" rx="6" fill="#eef2f5" stroke="#6c757d" stroke-width="1.5"/>
+  <text x="300" y="663" text-anchor="middle">Compare with other adequate specifications,</text>
+  <text x="300" y="682" text-anchor="middle">choose among them, and estimate</text>
+  <text x="300" y="701" text-anchor="middle">the effect (see <tspan font-family="Menlo, Consolas, monospace" font-size="12">vignette("estimating-effects")</tspan>)</text>
 </svg>
