@@ -2027,16 +2027,20 @@ test_that("newer cobalt assesses censoring balance directly", {
   expect_equal(unname(b$Balance$Diff.Adj),
                unname(b_manual$Balance$Diff.Adj),
                tolerance = 1e-6)
+})
 
-  # A longitudinal treatment with censoring in it is accepted too, NAs and all.
-  # The covariates recorded after a unit drops out are missing, which cobalt says
-  # so out loud; that is the data, not a problem with the object.
+test_that("newer cobalt assesses censoring within a longitudinal treatment", {
+  # The covariates recorded after a unit drops out are missing. cobalt 5.0.0 warned
+  # about them, but those units are not at risk at the later time points, so they
+  # never enter the balance table there; cobalt 5.1.0 stopped warning (cobalt#98).
+  skip_if_not_installed("cobalt", "5.1.0")
+
   d <- make_msm_cens_data()
   W <- weightitMSM(msm_cens_formulas, data = d, method = "glm")
 
-  expect_warning({
+  expect_no_warning({
     b_msm <- cobalt::bal.tab(W)
-  }, "[Mm]issing values exist in the covariates")
+  })
 
   expect_s3_class(b_msm, "bal.tab.msm")
 })
