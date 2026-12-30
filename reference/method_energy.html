@@ -66,9 +66,7 @@ requested; set weightit.force = TRUE to bypass that error.
 Sampling Weights
 
 
-Sampling weights are supported through s.weights in all scenarios. In some
-cases, sampling weights will cause the optimization to fail due to lack of
-convexity or infeasible constraints.
+Sampling weights are supported through s.weights in all scenarios.
 
 
 
@@ -152,9 +150,7 @@ requested; set weightit.force = TRUE to bypass that error.
 Sampling Weights
 
 
-Sampling weights are supported through s.weights in all scenarios. In some
-cases, sampling weights will cause the optimization to fail due to lack of
-convexity or infeasible constraints.
+Sampling weights are supported through s.weights in all scenarios.
 
 
 
@@ -185,7 +181,7 @@ M-estimation is not supported.
 
     <a class="navbar-brand me-2" href="../index.html">WeightIt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -286,9 +282,7 @@ requested; set <code>weightit.force = TRUE</code> to bypass that error.</p>
 <h3 id="sampling-weights">Sampling Weights<a class="anchor" aria-label="anchor" href="#sampling-weights"></a></h3>
 
 
-<p>Sampling weights are supported through <code>s.weights</code> in all scenarios. In some
-cases, sampling weights will cause the optimization to fail due to lack of
-convexity or infeasible constraints.</p>
+<p>Sampling weights are supported through <code>s.weights</code> in all scenarios.</p>
 </div>
 
 <div class="section">
@@ -356,8 +350,11 @@ the update schedule at a set number of iterations. See
     </div>
     <div class="section level2">
     <h2 id="note">Note<a class="anchor" aria-label="anchor" href="#note"></a></h2>
-    <p>Sometimes the optimization can fail to converge because the problem is
-not convex. A warning will be displayed if so. Because the optimization is
+    <p>Sometimes the optimization can fail to converge, in which case a warning
+will be displayed. This is uncommon unless the constraints requested by
+<code>moments</code>, <code>int</code>, or <code>quantile</code> cannot all be satisfied (e.g., in small
+samples) or a distance matrix supplied to <code>dist.mat</code> is not of negative
+type. Because the optimization is
 deterministic (see the <em>Reproducibility</em> section above), re-fitting without
 changing anything will reproduce the failure; increasing <code>max_iter</code> or changing
 <code>adaptive_rho_interval</code> may help instead. If the method repeatedly fails, you
@@ -379,10 +376,10 @@ approaching convergence.</p>
 
 <p>The following additional arguments can be specified:</p>
 <dl><dt><code>dist.mat</code></dt>
-<dd><p>the name of the method used to compute the distance matrix of the covariates or the numeric distance matrix itself. Allowable options include <code>"scaled_euclidean"</code> for the Euclidean (L2) distance on the scaled covariates (the default), <code>"mahalanobis"</code> for the Mahalanobis distance, and <code>"euclidean"</code> for the raw Euclidean distance. Abbreviations allowed. Note that some user-supplied distance matrices can cause the R session to abort due to a bug within <span class="pkg">osqp</span>, so this argument should be used with caution. A distance matrix must be a square, symmetric, numeric matrix with zeros along the diagonal and a row and column for each unit. Can also be supplied as the output of a call to <code><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist()</a></code>.</p></dd>
+<dd><p>the name of the method used to compute the distance matrix of the covariates or the numeric distance matrix itself. Allowable options include <code>"scaled_euclidean"</code> for the Euclidean (L2) distance on the scaled covariates (the default), <code>"mahalanobis"</code> for the Mahalanobis distance, and <code>"euclidean"</code> for the raw Euclidean distance. Abbreviations allowed. Note that some user-supplied distance matrices can cause the R session to abort due to a bug within <span class="pkg">osqp</span>, so this argument should be used with caution. A distance matrix must be a square, symmetric, numeric matrix with zeros along the diagonal and a row and column for each unit. Can also be supplied as the output of a call to <code><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist()</a></code>. A supplied distance matrix that is not of negative type (e.g., the Chebyshev distance) makes the optimization problem nonconvex, in which case the optimization may fail.</p></dd>
 
 <dt><code>lambda</code></dt>
-<dd><p>a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is <code>lambda</code> times half the sum of the squared normalized weights, \((s_i w_i / n_g)^2\), where \(s_i\) is the sampling weight of unit \(i\) and \(n_g\) is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value adds the smallest penalty that makes the problem convex. Note this is distinct from the lambda value described in Huling and Mak (2024), which penalizes the complexity of individual treatment rules rather than the weights, but does correspond to lambda from Huling et al. (2024). Default is .0001, which is essentially 0.</p></dd>
+<dd><p>a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is <code>lambda</code> times half the sum of the squared normalized weights, \((s_i w_i / n_g)^2\), where \(s_i\) is the sampling weight of unit \(i\) and \(n_g\) is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value requests the smallest penalty that makes the problem convex; because the problem is already convex unless a distance matrix supplied to <code>dist.mat</code> or <code>treat.dist.mat</code> is not of negative type, a negative value is otherwise set to 0 with a warning. Note this is distinct from the lambda value described in Huling and Mak (2024), which penalizes the complexity of individual treatment rules rather than the weights, but does correspond to lambda from Huling et al. (2024). Default is .0001, which is essentially 0.</p></dd>
 
 <dt><code>moments</code></dt>
 <dd><p><code>integer</code>; the highest power of each covariate to be balanced. For example, if <code>moments = 3</code>, each covariate, its square, and its cube will be balanced. Can also be a named vector with a value for each covariate (e.g., <code>moments = c(x1 = 2, x2 = 4)</code>). Values greater than 1 for categorical covariates are ignored. Default is 0 to impose no constraint on balance.</p></dd>
@@ -504,13 +501,13 @@ on the treatment-covariate correlations of the entered covariates. The constrain
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         Coef of Var   MAD Entropy # Zeros</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treated       1.148 0.852   0.551       0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Control       1.162 0.765   0.467       0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Control       1.162 0.764   0.466       0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ─ <span style="font-style: italic;">Effective Sample Sizes</span>:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            Control Treated</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Unweighted  429.    185.  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Weighted    182.78   80.09</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Weighted    182.84   80.09</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu">cobalt</span><span class="fu">::</span><span class="fu"><a href="https://ngreifer.github.io/cobalt/reference/bal.tab.html" class="external-link">bal.tab</a></span><span class="op">(</span><span class="va">W1</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="text-decoration: underline;">Balance Measures</span></span>
@@ -524,7 +521,7 @@ on the treatment-covariate correlations of the entered covariates. The constrain
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="text-decoration: underline;">Effective sample sizes</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            Control Treated</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Unadjusted  429.    185.  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Adjusted    182.78   80.09</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Adjusted    182.84   80.09</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">#Balancing covariates with respect to race (multi-category)</span></span></span>
 <span class="r-in"><span><span class="op">(</span><span class="va">W2</span> <span class="op">&lt;-</span> <span class="fu"><a href="weightit.html">weightit</a></span><span class="op">(</span><span class="va">race</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">educ</span> <span class="op">+</span> <span class="va">married</span> <span class="op">+</span></span></span>
@@ -602,24 +599,24 @@ on the treatment-covariate correlations of the entered covariates. The constrain
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ─ <span style="font-style: italic;">Weight ranges</span>:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     Min                                Max</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> All   0 ╞═══════════════════════════╡ 9.58</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     Min                                 Max</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> All   0 ╞═══════════════════════════╡ 9.579</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ─ <span style="font-style: italic;">Units with the 5 most extreme weights</span>:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                                 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        486   501   180  166  171</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  All 6.728 6.734 7.461 9.25 9.58</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                                  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        486   501  180   166   171</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  All 6.738 6.739 7.46 9.256 9.579</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ─ <span style="font-style: italic;">Weight statistics</span>:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     Coef of Var   MAD Entropy # Zeros</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> All       1.186 0.794   0.537       0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> All       1.194 0.809   0.553       0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ─ <span style="font-style: italic;">Effective Sample Sizes</span>:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             Total</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Unweighted 614.  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Weighted   255.45</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Weighted   253.31</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu">cobalt</span><span class="fu">::</span><span class="fu"><a href="https://ngreifer.github.io/cobalt/reference/bal.tab.html" class="external-link">bal.tab</a></span><span class="op">(</span><span class="va">W3</span>, poly <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="text-decoration: underline;">Balance Measures</span></span>
@@ -628,15 +625,15 @@ on the treatment-covariate correlations of the entered covariates. The constrain
 <span class="r-out co"><span class="r-pr">#&gt;</span> educ     Contin.  -0.0025</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> married   Binary   0.0100</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> nodegree  Binary  -0.0050</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> re74     Contin.   0.0100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> re74     Contin.   0.0101</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> age²     Contin.  -0.0072</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> educ²    Contin.   0.0096</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> re74²    Contin.  -0.0348</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> re74²    Contin.  -0.0347</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="text-decoration: underline;">Effective sample sizes</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             Total</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Unadjusted 614.  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Adjusted   255.45</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Adjusted   253.31</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

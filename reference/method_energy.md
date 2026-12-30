@@ -62,9 +62,7 @@ bypass that error.
 
 ### Sampling Weights
 
-Sampling weights are supported through `s.weights` in all scenarios. In
-some cases, sampling weights will cause the optimization to fail due to
-lack of convexity or infeasible constraints.
+Sampling weights are supported through `s.weights` in all scenarios.
 
 ### Missing Data
 
@@ -134,13 +132,16 @@ for details.
 
 ## Note
 
-Sometimes the optimization can fail to converge because the problem is
-not convex. A warning will be displayed if so. Because the optimization
-is deterministic (see the *Reproducibility* section above), re-fitting
-without changing anything will reproduce the failure; increasing
-`max_iter` or changing `adaptive_rho_interval` may help instead. If the
-method repeatedly fails, you should try another method or change the
-supplied parameters (though this is uncommon).
+Sometimes the optimization can fail to converge, in which case a warning
+will be displayed. This is uncommon unless the constraints requested by
+`moments`, `int`, or `quantile` cannot all be satisfied (e.g., in small
+samples) or a distance matrix supplied to `dist.mat` is not of negative
+type. Because the optimization is deterministic (see the
+*Reproducibility* section above), re-fitting without changing anything
+will reproduce the failure; increasing `max_iter` or changing
+`adaptive_rho_interval` may help instead. If the method repeatedly
+fails, you should try another method or change the supplied parameters
+(though this is uncommon).
 
 If it seems like the weights are balancing the covariates but you still
 get a failure to converge, this usually indicates that more iterations
@@ -172,7 +173,10 @@ The following additional arguments can be specified:
   argument should be used with caution. A distance matrix must be a
   square, symmetric, numeric matrix with zeros along the diagonal and a
   row and column for each unit. Can also be supplied as the output of a
-  call to [`dist()`](https://rdrr.io/r/stats/dist.html).
+  call to [`dist()`](https://rdrr.io/r/stats/dist.html). A supplied
+  distance matrix that is not of negative type (e.g., the Chebyshev
+  distance) makes the optimization problem nonconvex, in which case the
+  optimization may fail.
 
 - `lambda`:
 
@@ -182,11 +186,14 @@ The following additional arguments can be specified:
   \\s_i\\ is the sampling weight of unit \\i\\ and \\n_g\\ is the size
   of its treatment group (or of the sample, for continuous treatments).
   Higher values favor weights with less variability. A negative value
-  adds the smallest penalty that makes the problem convex. Note this is
-  distinct from the lambda value described in Huling and Mak (2024),
-  which penalizes the complexity of individual treatment rules rather
-  than the weights, but does correspond to lambda from Huling et al.
-  (2024). Default is .0001, which is essentially 0.
+  requests the smallest penalty that makes the problem convex; because
+  the problem is already convex unless a distance matrix supplied to
+  `dist.mat` or `treat.dist.mat` is not of negative type, a negative
+  value is otherwise set to 0 with a warning. Note this is distinct from
+  the lambda value described in Huling and Mak (2024), which penalizes
+  the complexity of individual treatment rules rather than the weights,
+  but does correspond to lambda from Huling et al. (2024). Default is
+  .0001, which is essentially 0.
 
 - `moments`:
 
@@ -367,13 +374,13 @@ summary(W1)
 #> 
 #>         Coef of Var   MAD Entropy # Zeros
 #> Treated       1.148 0.852   0.551       0
-#> Control       1.162 0.765   0.467       0
+#> Control       1.162 0.764   0.466       0
 #> 
 #> ─ Effective Sample Sizes:
 #> 
 #>            Control Treated
 #> Unweighted  429.    185.  
-#> Weighted    182.78   80.09
+#> Weighted    182.84   80.09
 
 cobalt::bal.tab(W1)
 #> Balance Measures
@@ -387,7 +394,7 @@ cobalt::bal.tab(W1)
 #> Effective sample sizes
 #>            Control Treated
 #> Unadjusted  429.    185.  
-#> Adjusted    182.78   80.09
+#> Adjusted    182.84   80.09
 
 #Balancing covariates with respect to race (multi-category)
 (W2 <- weightit(race ~ age + educ + married +
@@ -465,24 +472,24 @@ summary(W3)
 #> 
 #> ─ Weight ranges:
 #> 
-#>     Min                                Max
-#> All   0 ╞═══════════════════════════╡ 9.58
+#>     Min                                 Max
+#> All   0 ╞═══════════════════════════╡ 9.579
 #> 
 #> ─ Units with the 5 most extreme weights:
-#>                                 
-#>        486   501   180  166  171
-#>  All 6.728 6.734 7.461 9.25 9.58
+#>                                  
+#>        486   501  180   166   171
+#>  All 6.738 6.739 7.46 9.256 9.579
 #> 
 #> ─ Weight statistics:
 #> 
 #>     Coef of Var   MAD Entropy # Zeros
-#> All       1.186 0.794   0.537       0
+#> All       1.194 0.809   0.553       0
 #> 
 #> ─ Effective Sample Sizes:
 #> 
 #>             Total
 #> Unweighted 614.  
-#> Weighted   255.45
+#> Weighted   253.31
 
 cobalt::bal.tab(W3, poly = 2)
 #> Balance Measures
@@ -491,13 +498,13 @@ cobalt::bal.tab(W3, poly = 2)
 #> educ     Contin.  -0.0025
 #> married   Binary   0.0100
 #> nodegree  Binary  -0.0050
-#> re74     Contin.   0.0100
+#> re74     Contin.   0.0101
 #> age²     Contin.  -0.0072
 #> educ²    Contin.   0.0096
-#> re74²    Contin.  -0.0348
+#> re74²    Contin.  -0.0347
 #> 
 #> Effective sample sizes
 #>             Total
 #> Unadjusted 614.  
-#> Adjusted   255.45
+#> Adjusted   253.31
 ```

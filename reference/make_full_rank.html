@@ -19,7 +19,7 @@ This function performs that operation."><meta property="og:image" content="https
 
     <a class="navbar-brand me-2" href="../index.html">WeightIt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -93,7 +93,7 @@ independent columns.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>make_full_rank()</code> calls <code><a href="https://rdrr.io/r/base/qr.html" class="external-link">qr()</a></code> to find the rank and linearly
+    <p><code>make_full_rank()</code> calls <code><a href="https://rdrr.io/r/base/qr.html" class="external-link">base::qr()</a></code> to find the rank and linearly
 independent columns of <code>mat</code>, which are retained while others are dropped. If
 <code>with.intercept</code> is set to <code>TRUE</code>, an intercept column is added to the matrix
 before calling <code><a href="https://rdrr.io/r/base/qr.html" class="external-link">qr()</a></code>. Note that dependent columns that appear later in <code>mat</code>

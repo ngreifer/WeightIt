@@ -35,8 +35,8 @@ columns.
 
 ## Details
 
-`make_full_rank()` calls [`qr()`](https://rdrr.io/r/base/qr.html) to
-find the rank and linearly independent columns of `mat`, which are
+`make_full_rank()` calls [`base::qr()`](https://rdrr.io/r/base/qr.html)
+to find the rank and linearly independent columns of `mat`, which are
 retained while others are dropped. If `with.intercept` is set to `TRUE`,
 an intercept column is added to the matrix before calling
 [`qr()`](https://rdrr.io/r/base/qr.html). Note that dependent columns

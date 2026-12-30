@@ -2,6 +2,39 @@
 
 ## *WeightIt* (development version)
 
+- With `method = "energy"`, and with `method = "cfd"` and
+  `kernel = "energy"`, the optimization problem is now written in a form
+  that is convex, so the optimization no longer fails to converge, as it
+  often did with sampling weights, multi-category treatments, or larger
+  samples. Because the weights in each treatment group sum to a fixed
+  value, the distances can be double-centered without changing the
+  solution. Results are unchanged when the optimization previously
+  converged, up to the tolerance of the optimizer. A negative `lambda`,
+  which requests the smallest penalty that makes the problem convex, is
+  now set to 0 with a warning, so results with it will change. A
+  distance matrix supplied to `dist.mat` or `treat.dist.mat` that is not
+  of negative type is used as before, and a negative `lambda` still
+  applies to it. Thanks to Jared Huling.
+
+- With `method = "energy"` and `method = "cfd"`, less memory is used,
+  especially with larger samples. *Matrix* is now a suggested package;
+  it is already required by *osqp*.
+
+- With `method = "energy"`, an invalid value of `dist.mat` now yields an
+  error that names `dist.mat`, and an invalid value of `d.moments` now
+  yields an error.
+
+- Fixed a bug when using `method = "energy"` or `method = "cfd"` with
+  `estimand = "ATE"` and sampling weights, in which the target
+  population was not the sampling-weighted full sample when the mean of
+  the sampling weights differed across treatment groups. Instead, each
+  treatment group contributed to the target in proportion to its number
+  of units rather than to the sum of its sampling weights, so the
+  estimand could differ from the intended one. Results will change in
+  this case. Thanks to
+  [@tomo3141592653](https://github.com/tomo3141592653).
+  ([\#99](https://github.com/ngreifer/WeightIt/issues/99))
+
 - Fixed a bug when using `method = "cbps"` with a continuous treatment
   in
   [`weightit()`](https://ngreifer.github.io/WeightIt/reference/weightit.md)

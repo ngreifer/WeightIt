@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">WeightIt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -81,7 +81,7 @@
                         <h4 data-toc-skip class="author">Noah
 Greifer</h4>
             
-            <h4 data-toc-skip class="date">2026-12-08</h4>
+            <h4 data-toc-skip class="date">2026-12-30</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/ngreifer/WeightIt/blob/master/vignettes/estimating-effects.Rmd" class="external-link"><code>vignettes/estimating-effects.Rmd</code></a></small>
       <div class="d-none name"><code>estimating-effects.Rmd</code></div>
@@ -970,7 +970,9 @@ g-computation to estimate the ADRF:</p>
 <span><span class="co">##  - response: Y_B</span></span>
 <span><span class="co">##  - treatment: Ac</span></span>
 <span><span class="co">##    + range: -6.3049 to 2.4624</span></span>
-<span><span class="co">##  - inference: unconditional</span></span></code></pre>
+<span><span class="co">##    + grid points: 51</span></span>
+<span><span class="co">##  - sample size: 2,000</span></span>
+<span><span class="co">##  - inference: unconditional (HC2)</span></span></code></pre>
 <p>We can generate a plot of the ADRF and its simultaneous confidence
 band using <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>:</p>
 <div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
@@ -992,7 +994,8 @@ increases.</p>
 <span><span class="co">##   P-value</span></span>
 <span><span class="co">##  &lt; 0.0001</span></span>
 <span><span class="co">## ───────────────────────────────────────────────────────</span></span>
-<span><span class="co">## <span style="font-style: italic;">Computed using the Imhof approximation</span></span></span></code></pre>
+<span><span class="co">## <span style="font-style: italic;">Computed using the Imhof approximation</span></span></span>
+<span><span class="co">##   <span style="font-style: italic;">* Saddlepoint approximation used for p-values below .0001</span></span></span></code></pre>
 <p>The small p-value indicates that the ADRF is not flat and therefore
 that there is an effect of <code>Ac</code> on <code>Y_B</code>.</p>
 <p>We can produce estimates of the ADRF at different values of
@@ -1004,14 +1007,14 @@ quantitatively:</p>
 <pre><code><span><span class="co">##       ADRF Estimates</span></span>
 <span><span class="co">## ───────────────────────────</span></span>
 <span><span class="co">##  Ac Estimate CI Low CI High</span></span>
-<span><span class="co">##  -6    0.237  0.144   0.366</span></span>
-<span><span class="co">##  -4    0.281  0.220   0.351</span></span>
-<span><span class="co">##  -2    0.237  0.196   0.285</span></span>
-<span><span class="co">##   0    0.322  0.270   0.379</span></span>
-<span><span class="co">##   2    0.506  0.400   0.612</span></span>
+<span><span class="co">##  -6    0.237  0.130   0.392</span></span>
+<span><span class="co">##  -4    0.281  0.216   0.356</span></span>
+<span><span class="co">##  -2    0.237  0.195   0.286</span></span>
+<span><span class="co">##   0    0.322  0.268   0.381</span></span>
+<span><span class="co">##   2    0.506  0.386   0.626</span></span>
 <span><span class="co">## ───────────────────────────</span></span>
 <span><span class="co">## <span style="font-style: italic;">Inference: unconditional, simultaneous</span></span></span>
-<span><span class="co">## <span style="font-style: italic;">Confidence level: 95% (z* = 2.568)</span></span></span></code></pre>
+<span><span class="co">## <span style="font-style: italic;">Confidence level: 95% (z* = 2.567)</span></span></span></code></pre>
 <p>For more information on all of the capabilities of
 <em>adrftools</em>, see its <a href="https://ngreifer.github.io/adrftools/" class="external-link">website</a>.</p>
 </div>

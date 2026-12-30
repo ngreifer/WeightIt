@@ -1026,7 +1026,9 @@ ADRF_Ac
     ##  - response: Y_B
     ##  - treatment: Ac
     ##    + range: -6.3049 to 2.4624
-    ##  - inference: unconditional
+    ##    + grid points: 51
+    ##  - sample size: 2,000
+    ##  - inference: unconditional (HC2)
 
 We can generate a plot of the ADRF and its simultaneous confidence band
 using [`plot()`](https://rdrr.io/r/graphics/plot.default.html):
@@ -1059,6 +1061,7 @@ summary(ADRF_Ac, hypothesis = "flat")
     ##  < 0.0001
     ## ───────────────────────────────────────────────────────
     ## Computed using the Imhof approximation
+    ##   * Saddlepoint approximation used for p-values below .0001
 
 The small p-value indicates that the ADRF is not flat and therefore that
 there is an effect of `Ac` on `Y_B`.
@@ -1075,14 +1078,14 @@ ADRF_Ac(c(-6, -4, -2, 0, 2)) |>
     ##       ADRF Estimates
     ## ───────────────────────────
     ##  Ac Estimate CI Low CI High
-    ##  -6    0.237  0.144   0.366
-    ##  -4    0.281  0.220   0.351
-    ##  -2    0.237  0.196   0.285
-    ##   0    0.322  0.270   0.379
-    ##   2    0.506  0.400   0.612
+    ##  -6    0.237  0.130   0.392
+    ##  -4    0.281  0.216   0.356
+    ##  -2    0.237  0.195   0.286
+    ##   0    0.322  0.268   0.381
+    ##   2    0.506  0.386   0.626
     ## ───────────────────────────
     ## Inference: unconditional, simultaneous
-    ## Confidence level: 95% (z* = 2.568)
+    ## Confidence level: 95% (z* = 2.567)
 
 For more information on all of the capabilities of *adrftools*, see its
 [website](https://ngreifer.github.io/adrftools/).

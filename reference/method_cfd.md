@@ -57,9 +57,7 @@ bypass that error.
 
 ### Sampling Weights
 
-Sampling weights are supported through `s.weights` in all scenarios. In
-some cases, sampling weights will cause the optimization to fail due to
-lack of convexity or infeasible constraints.
+Sampling weights are supported through `s.weights` in all scenarios.
 
 ### Missing Data
 
@@ -124,13 +122,15 @@ for details.
 
 ## Note
 
-Sometimes the optimization can fail to converge because the problem is
-not convex. A warning will be displayed if so. Because the optimization
-is deterministic (see the *Reproducibility* section above), re-fitting
-without changing anything will reproduce the failure; increasing
-`max_iter` or changing `adaptive_rho_interval` may help instead. If the
-method repeatedly fails, you should try another method or change the
-supplied parameters (though this is uncommon).
+Sometimes the optimization can fail to converge, in which case a warning
+will be displayed. This is uncommon unless the constraints requested by
+`moments`, `int`, or `quantile` cannot all be satisfied (e.g., in small
+samples). Because the optimization is deterministic (see the
+*Reproducibility* section above), re-fitting without changing anything
+will reproduce the failure; increasing `max_iter` or changing
+`adaptive_rho_interval` may help instead. If the method repeatedly
+fails, you should try another method or change the supplied parameters
+(though this is uncommon).
 
 If it seems like the weights are balancing the covariates but you still
 get a failure to converge, this usually indicates that more iterations
@@ -181,8 +181,9 @@ The following additional arguments can be specified:
   \\s_i\\ is the sampling weight of unit \\i\\ and \\n_g\\ is the size
   of its treatment group (or of the sample, for continuous treatments).
   Higher values favor weights with less variability. A negative value
-  adds the smallest penalty that makes the problem convex. Default is
-  .0001, which is essentially 0.
+  requests the smallest penalty that makes the problem convex; because
+  the problem is always convex, a negative value is set to 0 with a
+  warning. Default is .0001, which is essentially 0.
 
 - `moments`:
 
@@ -363,7 +364,7 @@ summary(W1b)
 #>            185    44   181    82    184
 #>  Treated 6.959 7.514 7.831 8.376 11.198
 #>            303   222   511   600    608
-#>  Control 5.627  5.73  5.74 5.919  8.343
+#>  Control 5.626  5.73  5.74 5.919  8.343
 #> 
 #> ─ Weight statistics:
 #> 

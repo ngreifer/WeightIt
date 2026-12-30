@@ -57,9 +57,7 @@ requested; set weightit.force = TRUE to bypass that error.
 Sampling Weights
 
 
-Sampling weights are supported through s.weights in all scenarios. In some
-cases, sampling weights will cause the optimization to fail due to lack of
-convexity or infeasible constraints.
+Sampling weights are supported through s.weights in all scenarios.
 
 
 
@@ -134,9 +132,7 @@ requested; set weightit.force = TRUE to bypass that error.
 Sampling Weights
 
 
-Sampling weights are supported through s.weights in all scenarios. In some
-cases, sampling weights will cause the optimization to fail due to lack of
-convexity or infeasible constraints.
+Sampling weights are supported through s.weights in all scenarios.
 
 
 
@@ -167,7 +163,7 @@ M-estimation is not supported.
 
     <a class="navbar-brand me-2" href="../index.html">WeightIt</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.2.0.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -259,9 +255,7 @@ requested; set <code>weightit.force = TRUE</code> to bypass that error.</p>
 <h3 id="sampling-weights">Sampling Weights<a class="anchor" aria-label="anchor" href="#sampling-weights"></a></h3>
 
 
-<p>Sampling weights are supported through <code>s.weights</code> in all scenarios. In some
-cases, sampling weights will cause the optimization to fail due to lack of
-convexity or infeasible constraints.</p>
+<p>Sampling weights are supported through <code>s.weights</code> in all scenarios.</p>
 </div>
 
 <div class="section">
@@ -320,8 +314,10 @@ the update schedule at a set number of iterations. See
     </div>
     <div class="section level2">
     <h2 id="note">Note<a class="anchor" aria-label="anchor" href="#note"></a></h2>
-    <p>Sometimes the optimization can fail to converge because the problem is
-not convex. A warning will be displayed if so. Because the optimization is
+    <p>Sometimes the optimization can fail to converge, in which case a warning
+will be displayed. This is uncommon unless the constraints requested by
+<code>moments</code>, <code>int</code>, or <code>quantile</code> cannot all be satisfied (e.g., in small
+samples). Because the optimization is
 deterministic (see the <em>Reproducibility</em> section above), re-fitting without
 changing anything will reproduce the failure; increasing <code>max_iter</code> or changing
 <code>adaptive_rho_interval</code> may help instead. If the method repeatedly fails, you
@@ -352,7 +348,7 @@ approaching convergence.</p>
 <dd><p>for <code>kernel = "t"</code>, the number of simulations to use to compute the t-distribution kernel. Default is 5000. Greater is better but takes longer and uses more memory.</p></dd>
 
 <dt><code>lambda</code></dt>
-<dd><p>a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is <code>lambda</code> times half the sum of the squared normalized weights, \((s_i w_i / n_g)^2\), where \(s_i\) is the sampling weight of unit \(i\) and \(n_g\) is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value adds the smallest penalty that makes the problem convex. Default is .0001, which is essentially 0.</p></dd>
+<dd><p>a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is <code>lambda</code> times half the sum of the squared normalized weights, \((s_i w_i / n_g)^2\), where \(s_i\) is the sampling weight of unit \(i\) and \(n_g\) is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value requests the smallest penalty that makes the problem convex; because the problem is always convex, a negative value is set to 0 with a warning. Default is .0001, which is essentially 0.</p></dd>
 
 <dt><code>moments</code></dt>
 <dd><p><code>integer</code>; the highest power of each covariate to be balanced. For example, if <code>moments = 3</code>, each covariate, its square, and its cube will be balanced. Can also be a named vector with a value for each covariate (e.g., <code>moments = c(x1 = 2, x2 = 4)</code>). Values greater than 1 for categorical covariates are ignored. Default is 0 to impose no constraint on balance.</p></dd>
@@ -494,7 +490,7 @@ entered covariates. The constraint on exact balance can be relaxed using the <co
 <span class="r-out co"><span class="r-pr">#&gt;</span>            185    44   181    82    184</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Treated 6.959 7.514 7.831 8.376 11.198</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            303   222   511   600    608</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  Control 5.627  5.73  5.74 5.919  8.343</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Control 5.626  5.73  5.74 5.919  8.343</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> ─ <span style="font-style: italic;">Weight statistics</span>:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
