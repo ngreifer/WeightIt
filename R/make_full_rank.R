@@ -18,7 +18,7 @@
 #' independent columns.
 #'
 #' @details
-#' `make_full_rank()` calls [qr()] to find the rank and linearly
+#' `make_full_rank()` calls [base::qr()] to find the rank and linearly
 #' independent columns of `mat`, which are retained while others are dropped. If
 #' `with.intercept` is set to `TRUE`, an intercept column is added to the matrix
 #' before calling `qr()`. Note that dependent columns that appear later in `mat`

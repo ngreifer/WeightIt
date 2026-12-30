@@ -107,7 +107,7 @@
 #' CFD balancing for binary and multi-category treatments involves minimizing
 #' the CFD between the treatment groups and between each treatment
 #' group and a target group (e.g., the full sample for the ATE). The CFD is a scalar measure of the difference between two multivariate
-#' distributions. The performance of CFD balance depends on the choice of kernel, controlled by the `kernel` argument. Each kernel corresponds to different assumptions about the form of the true outcome model. See Santra et al. (2026) for a comparison of these different kernels. Setting `kernel = "energy"` is equivalent to energy balancing, which can also be requested by using [`method = "energy"`][method_energy]. Unlike the other kernels, the energy kernel is not positive semidefinite, so it is double-centered to make the optimization problem convex, which does not change the solution; see *Convexity* in the Details section at [`method_energy`].
+#' distributions. The performance of CFD balance depends on the choice of kernel, controlled by the `kernel` argument. Each kernel corresponds to different assumptions about the form of the true outcome model. See Santra et al. (2026) for a comparison of these different kernels. Setting `kernel = "energy"` is equivalent to energy balancing, which can also be requested by using [`method = "energy"`][method_energy].
 #'
 #' The primary benefit of CFD balancing is that all features of the covariate
 #' distribution are balanced, not just means, unlike with other optimization-based

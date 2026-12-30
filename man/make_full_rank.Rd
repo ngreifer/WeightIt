@@ -26,7 +26,7 @@ When writing \link[=method_user]{user-defined methods} for use with
 This function performs that operation.
 }
 \details{
-\code{make_full_rank()} calls \code{\link[=qr]{qr()}} to find the rank and linearly
+\code{make_full_rank()} calls \code{\link[base:qr]{base::qr()}} to find the rank and linearly
 independent columns of \code{mat}, which are retained while others are dropped. If
 \code{with.intercept} is set to \code{TRUE}, an intercept column is added to the matrix
 before calling \code{qr()}. Note that dependent columns that appear later in \code{mat}

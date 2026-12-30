@@ -70,8 +70,8 @@
 #' The following additional arguments can be specified:
 #'
 #' \describe{
-#'   \item{`dist.mat`}{the name of the method used to compute the distance matrix of the covariates or the numeric distance matrix itself. Allowable options include `"scaled_euclidean"` for the Euclidean (L2) distance on the scaled covariates (the default), `"mahalanobis"` for the Mahalanobis distance, and `"euclidean"` for the raw Euclidean distance. Abbreviations allowed. Note that some user-supplied distance matrices can cause the R session to abort due to a bug within \pkg{osqp}, so this argument should be used with caution. A distance matrix must be a square, symmetric, numeric matrix with zeros along the diagonal and a row and column for each unit. Can also be supplied as the output of a call to [dist()]. A supplied distance matrix that is not of negative type (e.g., the Chebyshev distance) makes the optimization problem nonconvex, in which case the optimization may fail; see *Convexity* in Details.}
-#'   \item{`lambda`}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is `lambda` times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value requests the smallest penalty that makes the problem convex; because the problem is already convex unless a distance matrix supplied to `dist.mat` or `treat.dist.mat` is not of negative type (see *Convexity* in Details), a negative value is otherwise set to 0 with a warning. Note this is distinct from the lambda value described in Huling and Mak (2024), which penalizes the complexity of individual treatment rules rather than the weights, but does correspond to lambda from Huling et al. (2024). Default is .0001, which is essentially 0.}
+#'   \item{`dist.mat`}{the name of the method used to compute the distance matrix of the covariates or the numeric distance matrix itself. Allowable options include `"scaled_euclidean"` for the Euclidean (L2) distance on the scaled covariates (the default), `"mahalanobis"` for the Mahalanobis distance, and `"euclidean"` for the raw Euclidean distance. Abbreviations allowed. Note that some user-supplied distance matrices can cause the R session to abort due to a bug within \pkg{osqp}, so this argument should be used with caution. A distance matrix must be a square, symmetric, numeric matrix with zeros along the diagonal and a row and column for each unit. Can also be supplied as the output of a call to [dist()]. A supplied distance matrix that is not of negative type (e.g., the Chebyshev distance) makes the optimization problem nonconvex, in which case the optimization may fail.}
+#'   \item{`lambda`}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is `lambda` times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value requests the smallest penalty that makes the problem convex; because the problem is already convex unless a distance matrix supplied to `dist.mat` or `treat.dist.mat` is not of negative type, a negative value is otherwise set to 0 with a warning. Note this is distinct from the lambda value described in Huling and Mak (2024), which penalizes the complexity of individual treatment rules rather than the weights, but does correspond to lambda from Huling et al. (2024). Default is .0001, which is essentially 0.}
 #'   \item{`moments`}{`integer`; the highest power of each covariate to be balanced. For example, if `moments = 3`, each covariate, its square, and its cube will be balanced. Can also be a named vector with a value for each covariate (e.g., `moments = c(x1 = 2, x2 = 4)`). Values greater than 1 for categorical covariates are ignored. Default is 0 to impose no constraint on balance.}
 #'   \item{`int`}{`logical`; whether first-order interactions of the covariates are to be balanced. Default is `FALSE`.}
 #'   \item{`tols`}{when `moments` is positive, a number corresponding to the maximum allowed standardized mean difference (for binary and multi-category treatments) or treatment-covariate correlation (for continuous treatments) allowed. Default is 0. Ignored when `moments = 0`.}
@@ -150,33 +150,6 @@
 #' supplied to penalize highly variable weights to increase the effective sample
 #' size at the expense of balance.
 #'
-#' ## Convexity
-#'
-#' The energy distance and the distance covariance are quadratic functions of the
-#' weights. Written in terms of the distances between units, the matrix of the
-#' quadratic program has negative eigenvalues, so the problem appears not to be
-#' convex, and \pkg{osqp}, which requires a positive semidefinite matrix, often
-#' failed to find the weights, especially when sampling weights were supplied.
-#' Because the weights in each treatment group are constrained to sum to a fixed
-#' value, the distances can be replaced by their double-centered versions (i.e.,
-#' with the row and column means subtracted and the grand mean added) without
-#' changing the solution. When the distance is Euclidean, possibly after a linear
-#' transformation of the covariates (as it is for all allowable values of
-#' `dist.mat`), the resulting matrix is positive semidefinite, and the problem is
-#' convex. This formulation was derived by Jared Huling. It yields the same
-#' weights as the uncentered formulation used in previous versions whenever that
-#' one converged, up to the tolerance of the optimizer. Because the objective can
-#' be nearly flat near its minimum, especially in large samples with a small
-#' `lambda`, weights that differ noticeably can still have essentially the same
-#' value of the objective and the same balance.
-#'
-#' The double-centered distances are always used with the allowable values of
-#' `dist.mat` and `treat.dist.mat`. When a distance matrix is supplied to either
-#' argument, they are used only if the distance is of negative type (e.g., the
-#' Euclidean or Manhattan distance), which is checked using its eigenvalues;
-#' otherwise, the uncentered distances are used, as in previous versions, and the
-#' optimization may fail to converge.
-#'
 #' ## Reproducibility
 #'
 #' Although there are no stochastic components to the optimization, \pkg{osqp}
@@ -192,8 +165,8 @@
 #' Sometimes the optimization can fail to converge, in which case a warning
 #' will be displayed. This is uncommon unless the constraints requested by
 #' `moments`, `int`, or `quantile` cannot all be satisfied (e.g., in small
-#' samples) or a distance matrix supplied to `dist.mat` is not of negative type
-#' (see *Convexity* in Details). Because the optimization is
+#' samples) or a distance matrix supplied to `dist.mat` is not of negative
+#' type. Because the optimization is
 #' deterministic (see the *Reproducibility* section above), re-fitting without
 #' changing anything will reproduce the failure; increasing `max_iter` or changing
 #' `adaptive_rho_interval` may help instead. If the method repeatedly fails, you
