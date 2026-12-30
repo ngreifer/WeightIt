@@ -39,6 +39,7 @@ Suggests:
     logistf (>= 1.26.0),
     lme4 (>= 1.1-31),
     osqp (>= 1.0.0),
+    Matrix,
     survival (>= 3.6-2),
     coxphf,
     fwb (>= 0.2.0),
@@ -69,4 +70,4 @@ VignetteBuilder: knitr
 LazyData: true
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

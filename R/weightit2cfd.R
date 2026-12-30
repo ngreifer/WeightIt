@@ -41,9 +41,7 @@
 #'
 #' ## Sampling Weights
 #'
-#' Sampling weights are supported through `s.weights` in all scenarios. In some
-#' cases, sampling weights will cause the optimization to fail due to lack of
-#' convexity or infeasible constraints.
+#' Sampling weights are supported through `s.weights` in all scenarios.
 #'
 #' ## Missing Data
 #'
@@ -67,7 +65,7 @@
 #'   \item{`kernel`}{the name of the kernel used to characterize the CFD. Allowable options include `"gaussian"` for the multivariate Gaussian kernel (the default), `"matern"` for the multivariate Matern kernel, `"energy"` for the energy distance kernel, `"laplace"` for the univariate Laplacian kernel, and `"t"` for the univariate t-distribution kernel.}
 #'   \item{`nu`}{for `kernel = "matern"`, the \eqn{\nu} parameter used to control smoothness. The default value is 3/2. For any values other than 1/2, 3/2, and 5/2, the \pkg{GPBayes} package is required to compute the Matern kernel. For `kernel = "t"`, the degrees of freedom for the univariate t-distributions used in the kernel. The default value is 5. Ignored for other kernels.}
 #'   \item{`nsim`}{for `kernel = "t"`, the number of simulations to use to compute the t-distribution kernel. Default is 5000. Greater is better but takes longer and uses more memory.}
-#'   \item{`lambda`}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is `lambda` times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value adds the smallest penalty that makes the problem convex. Default is .0001, which is essentially 0.}
+#'   \item{`lambda`}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is `lambda` times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value requests the smallest penalty that makes the problem convex; because the problem is always convex, a negative value is set to 0 with a warning. Default is .0001, which is essentially 0.}
 #'   \item{`moments`}{`integer`; the highest power of each covariate to be balanced. For example, if `moments = 3`, each covariate, its square, and its cube will be balanced. Can also be a named vector with a value for each covariate (e.g., `moments = c(x1 = 2, x2 = 4)`). Values greater than 1 for categorical covariates are ignored. Default is 0 to impose no constraint on balance.}
 #'   \item{`int`}{`logical`; whether first-order interactions of the covariates are to be balanced. Default is `FALSE`.}
 #'   \item{`tols`}{when `moments` is positive, a number corresponding to the maximum allowed standardized mean difference allowed. Default is 0. Ignored when `moments = 0`.}
@@ -109,7 +107,7 @@
 #' CFD balancing for binary and multi-category treatments involves minimizing
 #' the CFD between the treatment groups and between each treatment
 #' group and a target group (e.g., the full sample for the ATE). The CFD is a scalar measure of the difference between two multivariate
-#' distributions. The performance of CFD balance depends on the choice of kernel, controlled by the `kernel` argument. Each kernel corresponds to different assumptions about the form of the true outcome model. See Santra et al. (2026) for a comparison of these different kernels. Setting `kernel = "energy"` is equivalent to energy balancing, which can also be requested by using [`method = "energy"`][method_energy].
+#' distributions. The performance of CFD balance depends on the choice of kernel, controlled by the `kernel` argument. Each kernel corresponds to different assumptions about the form of the true outcome model. See Santra et al. (2026) for a comparison of these different kernels. Setting `kernel = "energy"` is equivalent to energy balancing, which can also be requested by using [`method = "energy"`][method_energy]. Unlike the other kernels, the energy kernel is not positive semidefinite, so it is double-centered to make the optimization problem convex, which does not change the solution; see *Convexity* in the Details section at [`method_energy`].
 #'
 #' The primary benefit of CFD balancing is that all features of the covariate
 #' distribution are balanced, not just means, unlike with other optimization-based
@@ -132,8 +130,10 @@
 #' \pkgfun{osqp}{osqpSettings} for details.
 #'
 #' @note
-#' Sometimes the optimization can fail to converge because the problem is
-#' not convex. A warning will be displayed if so. Because the optimization is
+#' Sometimes the optimization can fail to converge, in which case a warning
+#' will be displayed. This is uncommon unless the constraints requested by
+#' `moments`, `int`, or `quantile` cannot all be satisfied (e.g., in small
+#' samples). Because the optimization is
 #' deterministic (see the *Reproducibility* section above), re-fitting without
 #' changing anything will reproduce the failure; increasing `max_iter` or changing
 #' `adaptive_rho_interval` may help instead. If the method repeatedly fails, you
@@ -203,13 +203,18 @@ weightit2cfd <- function(covs, treat, s.weights, subset, estimand, focal,
     covs <- add_missing_indicators(covs)
   }
 
+  kernel <- ...get("kernel", "gaussian")
+  kernel <- arg::match_arg(kernel, .cfd_kernels())
+
   d <- .process_kernel(covs, s.weights, subset,
-                       kernel = ...get("kernel", "gaussian"),
+                       kernel = kernel,
                        bw_scale = ...get("bw_scale", 1),
                        nu = ...get("nu"),
                        nsim = ...get("nsim", 5000L))
 
-  d <- unname(d[subset, subset, drop = FALSE])
+  #The energy kernel is not positive semidefinite, so it is double-centered to
+  #make the problem convex; see `.subset_dist()`. The other kernels are already.
+  d <- .subset_dist(d, subset, center = kernel == "energy")$d
 
   covs <- covs[subset, , drop = FALSE]
   treat <- treat[subset]
@@ -227,6 +232,7 @@ weightit2cfd <- function(covs, treat, s.weights, subset, estimand, focal,
 
   lambda <- ...get("lambda", 1e-4)
   arg::arg_number(lambda)
+  lambda <- .check_neg_lambda(lambda, convex = TRUE)
 
   moments <- ...get("moments", 0)
   int <- isTRUE(...get("int", FALSE))
@@ -266,14 +272,18 @@ weightit2cfd <- function(covs, treat, s.weights, subset, estimand, focal,
       nn <- nn + tcrossprod(s.weights_n_0 - s.weights_n_1)
     }
 
-    P <- d * nn
+    P <- 2 * d * nn
 
     q <- -((s.weights * 2 / n) %*% d) * (s.weights_n_0 + s.weights_n_1)
 
-    #Constraints for positivity and sum of weights
-    Amat <- cbind(diag(n), s.weights_n_0, s.weights_n_1)
-    lvec <- c(ifelse(sw0, 1, min.w), 1, 1)
-    uvec <- c(ifelse(sw0, 1, Inf), 1, 1)
+    #Constraints on the sum of the weights; the bounds on the weights are added
+    #by `.osqp_constraints()`
+    Amat <- cbind(s.weights_n_0, s.weights_n_1)
+    lvec <- c(1, 1)
+    uvec <- c(1, 1)
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0
 
     if (add_constraints) {
       #Balance moments, interactions, and/or quantiles
@@ -305,13 +315,16 @@ weightit2cfd <- function(covs, treat, s.weights, subset, estimand, focal,
   else if (estimand == "ATT") {
     nn <- tcrossprod(s.weights_n_0[t0])
 
-    P <- d[t0, t0, drop = FALSE] * nn
+    P <- 2 * d[t0, t0, drop = FALSE] * nn
 
     q <- -2 * (s.weights_n_1[t1] %*% d[t1, t0, drop = FALSE]) * s.weights_n_0[t0]
 
-    Amat <- cbind(diag(n0), s.weights_n_0[t0])
-    lvec <- c(ifelse(sw0[t0], 1, min.w), 1)
-    uvec <- c(ifelse(sw0[t0], 1, Inf), 1)
+    Amat <- cbind(s.weights_n_0[t0])
+    lvec <- 1
+    uvec <- 1
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0[t0]
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -344,13 +357,16 @@ weightit2cfd <- function(covs, treat, s.weights, subset, estimand, focal,
   else if (estimand == "ATC") {
     nn <- tcrossprod(s.weights_n_1[t1])
 
-    P <- d[t1, t1, drop = FALSE] * nn
+    P <- 2 * d[t1, t1, drop = FALSE] * nn
 
     q <- -2 * (s.weights_n_0[t0] %*% d[t0, t1, drop = FALSE]) * s.weights_n_1[t1]
 
-    Amat <- cbind(diag(n1), s.weights_n_1[t1])
-    lvec <- c(ifelse(sw0[t1], 1, min.w), 1)
-    uvec <- c(ifelse(sw0[t1], 1, Inf), 1)
+    Amat <- cbind(s.weights_n_1[t1])
+    lvec <- 1
+    uvec <- 1
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0[t1]
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -381,44 +397,22 @@ weightit2cfd <- function(covs, treat, s.weights, subset, estimand, focal,
     }
   }
 
-  #Add weight penalty
-  if (lambda < 0) {
-    # es <- eigen(P, symmetric = TRUE)
-    # esv <- es$values
-    #
-    # tol <- nrow(P) * max(abs(esv)) * .Machine$double.eps
-    #
-    # if (!all(esv > tol)) {
-    #   tau <- pmax(0, 2 * tol - esv)
-    #   P <- P + tcrossprod(es$vectors %*% diag(sqrt(tau), nrow(P)))
-    # }
+  rm(d, nn)
 
-    #Find lambda to make P PSD
-    e <- eigen(P, symmetric = TRUE, only.values = TRUE)
-    e.min <- min(e$values)
-
-    if (e.min < 0) {
-      diag(P) <- diag(P) - e.min + .Machine$double.eps
-    }
-  }
-  else if (lambda != 0) {
+  #Add weight penalty. `P` is twice the matrix of the quadratic form, because
+  #`osqp` minimizes x'Px/2 + q'x, so the penalty is not halved.
+  if (lambda != 0) {
     diag(P) <- switch(estimand,
-                      ATE = diag(P) + lambda * (s.weights_n_0 + s.weights_n_1)^2 / 2,
-                      ATT = diag(P) + lambda * s.weights_n_0[t0]^2 / 2,
-                      ATC = diag(P) + lambda * s.weights_n_1[t1]^2 / 2)
+                      ATE = diag(P) + lambda * (s.weights_n_0 + s.weights_n_1)^2,
+                      ATT = diag(P) + lambda * s.weights_n_0[t0]^2,
+                      ATC = diag(P) + lambda * s.weights_n_1[t1]^2)
   }
 
-  unbounded <- lvec == -Inf & uvec == Inf
-
-  if (any(unbounded)) {
-    Amat <- Amat[, !unbounded, drop = FALSE]
-    lvec <- lvec[!unbounded]
-    uvec <- uvec[!unbounded]
-  }
+  P <- .osqp_P(P)
+  A <- .osqp_constraints(Amat, lvec, uvec, min.w = min.w, fixed = w_fixed)
 
   verbosely({
-    opt.out <- osqp::solve_osqp(P = 2 * P, q = q, A = t(Amat),
-                                l = lvec, u = uvec,
+    opt.out <- osqp::solve_osqp(P = P, q = q, A = A$A, l = A$l, u = A$u,
                                 pars = options.list)
   }, verbose = verbose)
 
@@ -458,13 +452,18 @@ weightit2cfd.cens <- function(covs, treat, s.weights, subset, missing, verbose,
     covs <- add_missing_indicators(covs)
   }
 
+  kernel <- ...get("kernel", "gaussian")
+  kernel <- arg::match_arg(kernel, .cfd_kernels())
+
   d <- .process_kernel(covs, s.weights, subset,
-                       kernel = ...get("kernel", "gaussian"),
+                       kernel = kernel,
                        bw_scale = ...get("bw_scale", 1),
                        nu = ...get("nu"),
                        nsim = ...get("nsim", 5000L))
 
-  d <- unname(d[subset, subset, drop = FALSE])
+  #The energy kernel is not positive semidefinite, so it is double-centered to
+  #make the problem convex; see `.subset_dist()`. The other kernels are already.
+  d <- .subset_dist(d, subset, center = kernel == "energy")$d
 
   covs <- covs[subset, , drop = FALSE]
   cens <- .make_cens_treat(treat)[subset]
@@ -485,6 +484,7 @@ weightit2cfd.cens <- function(covs, treat, s.weights, subset, missing, verbose,
 
   lambda <- ...get("lambda", 1e-4)
   arg::arg_number(lambda)
+  lambda <- .check_neg_lambda(lambda, convex = TRUE)
 
   moments <- ...get("moments", 0)
   int <- isTRUE(...get("int", FALSE))
@@ -512,14 +512,18 @@ weightit2cfd.cens <- function(covs, treat, s.weights, subset, missing, verbose,
   s.weights <- s.weights / mean_fast(s.weights)
   s.weights_n <- s.weights / n
 
-  P <- d[u, u, drop = FALSE] * tcrossprod(s.weights_n[u])
+  P <- 2 * d[u, u, drop = FALSE] * tcrossprod(s.weights_n[u])
 
   q <- -2 * drop(s.weights_n %*% d[, u, drop = FALSE]) * s.weights_n[u]
 
-  #Constraints for positivity and sum of weights
-  Amat <- cbind(diag(nu), s.weights_n[u])
-  lvec <- c(ifelse(sw0[u], 1, min.w), 1)
-  uvec <- c(ifelse(sw0[u], 1, Inf), 1)
+  #Constraints on the sum of the weights; the bounds on the weights are added by
+  #`.osqp_constraints()`
+  Amat <- cbind(s.weights_n[u])
+  lvec <- 1
+  uvec <- 1
+
+  #Units with sampling weights of 0 have their weights fixed at 1
+  w_fixed <- sw0[u]
 
   if (add_constraints) {
     #Balance moments, interactions, and/or quantiles against the full at-risk
@@ -549,31 +553,19 @@ weightit2cfd.cens <- function(covs, treat, s.weights, subset, missing, verbose,
     uvec <- c(uvec, targets + sds * tols)
   }
 
-  #Add weight penalty
-  if (lambda < 0) {
-    #Find lambda to make P PSD
-    e <- eigen(P, symmetric = TRUE, only.values = TRUE)
-    e.min <- min(e$values)
+  rm(d)
 
-    if (e.min < 0) {
-      diag(P) <- diag(P) - e.min + .Machine$double.eps
-    }
-  }
-  else if (lambda != 0) {
-    diag(P) <- diag(P) + lambda * s.weights_n[u]^2 / 2
+  #Add weight penalty. `P` is twice the matrix of the quadratic form, because
+  #`osqp` minimizes x'Px/2 + q'x, so the penalty is not halved.
+  if (lambda != 0) {
+    diag(P) <- diag(P) + lambda * s.weights_n[u]^2
   }
 
-  unbounded <- lvec == -Inf & uvec == Inf
-
-  if (any(unbounded)) {
-    Amat <- Amat[, !unbounded, drop = FALSE]
-    lvec <- lvec[!unbounded]
-    uvec <- uvec[!unbounded]
-  }
+  P <- .osqp_P(P)
+  A <- .osqp_constraints(Amat, lvec, uvec, min.w = min.w, fixed = w_fixed)
 
   verbosely({
-    opt.out <- osqp::solve_osqp(P = 2 * P, q = q, A = t(Amat),
-                                l = lvec, u = uvec,
+    opt.out <- osqp::solve_osqp(P = P, q = q, A = A$A, l = A$l, u = A$u,
                                 pars = options.list)
   }, verbose = verbose)
 
@@ -607,13 +599,18 @@ weightit2cfd.multi <- function(covs, treat, s.weights, subset, estimand, focal,
     covs <- add_missing_indicators(covs)
   }
 
+  kernel <- ...get("kernel", "gaussian")
+  kernel <- arg::match_arg(kernel, .cfd_kernels())
+
   d <- .process_kernel(covs, s.weights, subset,
-                       kernel = ...get("kernel", "gaussian"),
+                       kernel = kernel,
                        bw_scale = ...get("bw_scale", 1),
                        nu = ...get("nu"),
                        nsim = ...get("nsim", 5000L))
 
-  d <- unname(d[subset, subset, drop = FALSE])
+  #The energy kernel is not positive semidefinite, so it is double-centered to
+  #make the problem convex; see `.subset_dist()`. The other kernels are already.
+  d <- .subset_dist(d, subset, center = kernel == "energy")$d
 
   covs <- covs[subset, , drop = FALSE]
   treat <- factor(treat[subset])
@@ -630,6 +627,7 @@ weightit2cfd.multi <- function(covs, treat, s.weights, subset, estimand, focal,
 
   lambda <- ...get("lambda", 1e-4)
   arg::arg_number(lambda)
+  lambda <- .check_neg_lambda(lambda, convex = TRUE)
 
   moments <- ...get("moments", 0)
   int <- isTRUE(...get("int", FALSE))
@@ -673,14 +671,18 @@ weightit2cfd.multi <- function(covs, treat, s.weights, subset, estimand, focal,
                                    numeric(n)))
     }
 
-    P <- d * nn
+    P <- 2 * d * nn
 
     q <- -((s.weights * 2 / n) %*% d) * rowSums(s.weights_n_t)
 
-    #Constraints for positivity and sum of weights
-    Amat <- cbind(diag(n), s.weights_n_t)
-    lvec <- c(ifelse(sw0, 1, min.w), rep.int(1, length(levels_treat)))
-    uvec <- c(ifelse(sw0, 1, Inf), rep.int(1, length(levels_treat)))
+    #Constraints on the sum of the weights; the bounds on the weights are added
+    #by `.osqp_constraints()`
+    Amat <- cbind(s.weights_n_t)
+    lvec <- rep.int(1, length(levels_treat))
+    uvec <- rep.int(1, length(levels_treat))
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -717,14 +719,17 @@ weightit2cfd.multi <- function(covs, treat, s.weights, subset, estimand, focal,
 
     nn <- tcrossprod(s.weights_n_t[!in_focal, non_focal, drop = FALSE])
 
-    P <- d[!in_focal, !in_focal, drop = FALSE] * nn
+    P <- 2 * d[!in_focal, !in_focal, drop = FALSE] * nn
 
     q <- -2 * (s.weights_n_t[in_focal, focal] %*% d[in_focal, !in_focal, drop = FALSE]) *
       rowSums(s.weights_n_t[!in_focal, non_focal, drop = FALSE])
 
-    Amat <- cbind(diag(sum(!in_focal)), s.weights_n_t[!in_focal, non_focal])
-    lvec <- c(ifelse(sw0[!in_focal], 1, min.w), rep.int(1, length(non_focal)))
-    uvec <- c(ifelse(sw0[!in_focal], 1, Inf), rep.int(1, length(non_focal)))
+    Amat <- cbind(s.weights_n_t[!in_focal, non_focal])
+    lvec <- rep.int(1, length(non_focal))
+    uvec <- rep.int(1, length(non_focal))
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0[!in_focal]
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -757,31 +762,21 @@ weightit2cfd.multi <- function(covs, treat, s.weights, subset, estimand, focal,
     }
   }
 
-  #Add weight penalty
-  if (lambda < 0) {
-    #Find lambda to make P PSD
-    e <- eigen(P, symmetric = TRUE, only.values = TRUE)
-    e.min <- min(e$values)
-    if (e.min < 0) {
-      diag(P) <- diag(P) - e.min + .Machine$double.eps
-    }
-  }
-  else if (lambda != 0) {
+  rm(d, nn)
+
+  #Add weight penalty. `P` is twice the matrix of the quadratic form, because
+  #`osqp` minimizes x'Px/2 + q'x, so the penalty is not halved.
+  if (lambda != 0) {
     diag(P) <- switch(estimand,
-                      ATE = diag(P) + lambda * rowSums(s.weights_n_t)^2 / 2,
-                      ATT = diag(P) + lambda * rowSums(s.weights_n_t[!in_focal, non_focal, drop = FALSE])^2 / 2)
+                      ATE = diag(P) + lambda * rowSums(s.weights_n_t)^2,
+                      ATT = diag(P) + lambda * rowSums(s.weights_n_t[!in_focal, non_focal, drop = FALSE])^2)
   }
 
-  unbounded <- lvec == -Inf & uvec == Inf
-
-  if (any(unbounded)) {
-    Amat <- Amat[, !unbounded, drop = FALSE]
-    lvec <- lvec[!unbounded]
-    uvec <- uvec[!unbounded]
-  }
+  P <- .osqp_P(P)
+  A <- .osqp_constraints(Amat, lvec, uvec, min.w = min.w, fixed = w_fixed)
 
   verbosely({
-    opt.out <- osqp::solve_osqp(P = 2 * P, q = q, A = t(Amat), l = lvec, u = uvec,
+    opt.out <- osqp::solve_osqp(P = P, q = q, A = A$A, l = A$l, u = A$u,
                                 pars = options.list)
   }, verbose = verbose)
 
@@ -811,7 +806,7 @@ weightit2cfd.multi <- function(covs, treat, s.weights, subset, estimand, focal,
 .process_kernel <- function(X, s.weights, subset, kernel = "gaussian",
                             bw_scale = 1, nu = NULL, nsim = 5000) {
 
-  kernel <- arg::match_arg(kernel, c("gaussian", "matern", "energy", "laplace", "t"))
+  kernel <- arg::match_arg(kernel, .cfd_kernels())
 
   transform_method <- {
     if (kernel %in% c("gaussian", "matern")) "mahalanobis"
@@ -891,4 +886,8 @@ weightit2cfd.multi <- function(covs, treat, s.weights, subset, estimand, focal,
   #cos(PX[, i] - PX[, j]) = cos(PX[, i]) cos(PX[, j]) + sin(PX[, i]) sin(PX[, j]),
   #so it takes two matrix products rather than n^2 * nsim cosines
   (crossprod(cos(PX)) + crossprod(sin(PX))) / nsim
+}
+
+.cfd_kernels <- function() {
+  c("gaussian", "matern", "energy", "laplace", "t")
 }

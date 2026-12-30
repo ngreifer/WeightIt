@@ -3,6 +3,12 @@ WeightIt News and Updates
 
 # *WeightIt* (development version)
 
+* With `method = "energy"`, and with `method = "cfd"` and `kernel = "energy"`, the optimization problem is now written in a form that is convex, so the optimization no longer fails to converge, as it often did with sampling weights, multi-category treatments, or larger samples. Because the weights in each treatment group sum to a fixed value, the distances can be double-centered without changing the solution. Results are unchanged when the optimization previously converged, up to the tolerance of the optimizer. A negative `lambda`, which requests the smallest penalty that makes the problem convex, is now set to 0 with a warning, so results with it will change. A distance matrix supplied to `dist.mat` or `treat.dist.mat` that is not of negative type is used as before, and a negative `lambda` still applies to it. See *Convexity* at `?method_energy` for details. Thanks to Jared Huling.
+
+* With `method = "energy"` and `method = "cfd"`, less memory is used, especially with larger samples. *Matrix* is now a suggested package; it is already required by *osqp*.
+
+* With `method = "energy"`, an invalid value of `dist.mat` now yields an error that names `dist.mat`, and an invalid value of `d.moments` now yields an error.
+
 * Fixed a bug when using `method = "cbps"` with a continuous treatment in `weightit()` or `weightitMSM()`, in which the weights could all be 0, or nearly all the weight could fall on a single unit, when the balance conditions could not be solved (e.g., when the variance of the treatment depends on the covariates). The marginal mean and variance of the treatment, which form the numerator of the weights, are now fixed at their sample values, as described by Fong et al. (2018), rather than estimated along with the other parameters. Results are unchanged when the balance conditions are solved and may differ slightly otherwise.
 
 * Fixed a bug in the M-estimation-based standard errors of `glm_weightit()` and the other outcome model functions, and in the output of `sandwich::estfun()`, after `method = "cbps"` with a multi-category treatment and `estimand = "ATE"`. The adjustment for estimation of the weights was correct only when the Jacobian of the weighting model's estimating equations is symmetric, which it is for the other methods that support M-estimation but not for this one. Standard errors will change, in some cases noticeably.

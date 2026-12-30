@@ -46,9 +46,7 @@ requested; set \code{weightit.force = TRUE} to bypass that error.
 
 \subsection{Sampling Weights}{
 
-Sampling weights are supported through \code{s.weights} in all scenarios. In some
-cases, sampling weights will cause the optimization to fail due to lack of
-convexity or infeasible constraints.
+Sampling weights are supported through \code{s.weights} in all scenarios.
 }
 
 \subsection{Missing Data}{
@@ -76,7 +74,7 @@ concerns covariate balance as measured by the CFD between groups.
 CFD balancing for binary and multi-category treatments involves minimizing
 the CFD between the treatment groups and between each treatment
 group and a target group (e.g., the full sample for the ATE). The CFD is a scalar measure of the difference between two multivariate
-distributions. The performance of CFD balance depends on the choice of kernel, controlled by the \code{kernel} argument. Each kernel corresponds to different assumptions about the form of the true outcome model. See Santra et al. (2026) for a comparison of these different kernels. Setting \code{kernel = "energy"} is equivalent to energy balancing, which can also be requested by using \code{\link[=method_energy]{method = "energy"}}.
+distributions. The performance of CFD balance depends on the choice of kernel, controlled by the \code{kernel} argument. Each kernel corresponds to different assumptions about the form of the true outcome model. See Santra et al. (2026) for a comparison of these different kernels. Setting \code{kernel = "energy"} is equivalent to energy balancing, which can also be requested by using \code{\link[=method_energy]{method = "energy"}}. Unlike the other kernels, the energy kernel is not positive semidefinite, so it is double-centered to make the optimization problem convex, which does not change the solution; see \emph{Convexity} in the Details section at \code{\link{method_energy}}.
 
 The primary benefit of CFD balancing is that all features of the covariate
 distribution are balanced, not just means, unlike with other optimization-based
@@ -99,8 +97,10 @@ the update schedule at a set number of iterations. See
 }
 }
 \note{
-Sometimes the optimization can fail to converge because the problem is
-not convex. A warning will be displayed if so. Because the optimization is
+Sometimes the optimization can fail to converge, in which case a warning
+will be displayed. This is uncommon unless the constraints requested by
+\code{moments}, \code{int}, or \code{quantile} cannot all be satisfied (e.g., in small
+samples). Because the optimization is
 deterministic (see the \emph{Reproducibility} section above), re-fitting without
 changing anything will reproduce the failure; increasing \code{max_iter} or changing
 \code{adaptive_rho_interval} may help instead. If the method repeatedly fails, you
@@ -127,7 +127,7 @@ The following additional arguments can be specified:
 \item{\code{kernel}}{the name of the kernel used to characterize the CFD. Allowable options include \code{"gaussian"} for the multivariate Gaussian kernel (the default), \code{"matern"} for the multivariate Matern kernel, \code{"energy"} for the energy distance kernel, \code{"laplace"} for the univariate Laplacian kernel, and \code{"t"} for the univariate t-distribution kernel.}
 \item{\code{nu}}{for \code{kernel = "matern"}, the \eqn{\nu} parameter used to control smoothness. The default value is 3/2. For any values other than 1/2, 3/2, and 5/2, the \pkg{GPBayes} package is required to compute the Matern kernel. For \code{kernel = "t"}, the degrees of freedom for the univariate t-distributions used in the kernel. The default value is 5. Ignored for other kernels.}
 \item{\code{nsim}}{for \code{kernel = "t"}, the number of simulations to use to compute the t-distribution kernel. Default is 5000. Greater is better but takes longer and uses more memory.}
-\item{\code{lambda}}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is \code{lambda} times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value adds the smallest penalty that makes the problem convex. Default is .0001, which is essentially 0.}
+\item{\code{lambda}}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is \code{lambda} times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value requests the smallest penalty that makes the problem convex; because the problem is always convex, a negative value is set to 0 with a warning. Default is .0001, which is essentially 0.}
 \item{\code{moments}}{\code{integer}; the highest power of each covariate to be balanced. For example, if \code{moments = 3}, each covariate, its square, and its cube will be balanced. Can also be a named vector with a value for each covariate (e.g., \code{moments = c(x1 = 2, x2 = 4)}). Values greater than 1 for categorical covariates are ignored. Default is 0 to impose no constraint on balance.}
 \item{\code{int}}{\code{logical}; whether first-order interactions of the covariates are to be balanced. Default is \code{FALSE}.}
 \item{\code{tols}}{when \code{moments} is positive, a number corresponding to the maximum allowed standardized mean difference allowed. Default is 0. Ignored when \code{moments = 0}.}

@@ -49,9 +49,7 @@
 #'
 #' ## Sampling Weights
 #'
-#' Sampling weights are supported through `s.weights` in all scenarios. In some
-#' cases, sampling weights will cause the optimization to fail due to lack of
-#' convexity or infeasible constraints.
+#' Sampling weights are supported through `s.weights` in all scenarios.
 #'
 #' ## Missing Data
 #'
@@ -72,8 +70,8 @@
 #' The following additional arguments can be specified:
 #'
 #' \describe{
-#'   \item{`dist.mat`}{the name of the method used to compute the distance matrix of the covariates or the numeric distance matrix itself. Allowable options include `"scaled_euclidean"` for the Euclidean (L2) distance on the scaled covariates (the default), `"mahalanobis"` for the Mahalanobis distance, and `"euclidean"` for the raw Euclidean distance. Abbreviations allowed. Note that some user-supplied distance matrices can cause the R session to abort due to a bug within \pkg{osqp}, so this argument should be used with caution. A distance matrix must be a square, symmetric, numeric matrix with zeros along the diagonal and a row and column for each unit. Can also be supplied as the output of a call to [dist()].}
-#'   \item{`lambda`}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is `lambda` times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value adds the smallest penalty that makes the problem convex. Note this is distinct from the lambda value described in Huling and Mak (2024), which penalizes the complexity of individual treatment rules rather than the weights, but does correspond to lambda from Huling et al. (2024). Default is .0001, which is essentially 0.}
+#'   \item{`dist.mat`}{the name of the method used to compute the distance matrix of the covariates or the numeric distance matrix itself. Allowable options include `"scaled_euclidean"` for the Euclidean (L2) distance on the scaled covariates (the default), `"mahalanobis"` for the Mahalanobis distance, and `"euclidean"` for the raw Euclidean distance. Abbreviations allowed. Note that some user-supplied distance matrices can cause the R session to abort due to a bug within \pkg{osqp}, so this argument should be used with caution. A distance matrix must be a square, symmetric, numeric matrix with zeros along the diagonal and a row and column for each unit. Can also be supplied as the output of a call to [dist()]. A supplied distance matrix that is not of negative type (e.g., the Chebyshev distance) makes the optimization problem nonconvex, in which case the optimization may fail; see *Convexity* in Details.}
+#'   \item{`lambda`}{a positive numeric scalar used to penalize the square of the weights. The penalty added to the loss function is `lambda` times half the sum of the squared normalized weights, \eqn{(s_i w_i / n_g)^2}, where \eqn{s_i} is the sampling weight of unit \eqn{i} and \eqn{n_g} is the size of its treatment group (or of the sample, for continuous treatments). Higher values favor weights with less variability. A negative value requests the smallest penalty that makes the problem convex; because the problem is already convex unless a distance matrix supplied to `dist.mat` or `treat.dist.mat` is not of negative type (see *Convexity* in Details), a negative value is otherwise set to 0 with a warning. Note this is distinct from the lambda value described in Huling and Mak (2024), which penalizes the complexity of individual treatment rules rather than the weights, but does correspond to lambda from Huling et al. (2024). Default is .0001, which is essentially 0.}
 #'   \item{`moments`}{`integer`; the highest power of each covariate to be balanced. For example, if `moments = 3`, each covariate, its square, and its cube will be balanced. Can also be a named vector with a value for each covariate (e.g., `moments = c(x1 = 2, x2 = 4)`). Values greater than 1 for categorical covariates are ignored. Default is 0 to impose no constraint on balance.}
 #'   \item{`int`}{`logical`; whether first-order interactions of the covariates are to be balanced. Default is `FALSE`.}
 #'   \item{`tols`}{when `moments` is positive, a number corresponding to the maximum allowed standardized mean difference (for binary and multi-category treatments) or treatment-covariate correlation (for continuous treatments) allowed. Default is 0. Ignored when `moments = 0`.}
@@ -152,6 +150,33 @@
 #' supplied to penalize highly variable weights to increase the effective sample
 #' size at the expense of balance.
 #'
+#' ## Convexity
+#'
+#' The energy distance and the distance covariance are quadratic functions of the
+#' weights. Written in terms of the distances between units, the matrix of the
+#' quadratic program has negative eigenvalues, so the problem appears not to be
+#' convex, and \pkg{osqp}, which requires a positive semidefinite matrix, often
+#' failed to find the weights, especially when sampling weights were supplied.
+#' Because the weights in each treatment group are constrained to sum to a fixed
+#' value, the distances can be replaced by their double-centered versions (i.e.,
+#' with the row and column means subtracted and the grand mean added) without
+#' changing the solution. When the distance is Euclidean, possibly after a linear
+#' transformation of the covariates (as it is for all allowable values of
+#' `dist.mat`), the resulting matrix is positive semidefinite, and the problem is
+#' convex. This formulation was derived by Jared Huling. It yields the same
+#' weights as the uncentered formulation used in previous versions whenever that
+#' one converged, up to the tolerance of the optimizer. Because the objective can
+#' be nearly flat near its minimum, especially in large samples with a small
+#' `lambda`, weights that differ noticeably can still have essentially the same
+#' value of the objective and the same balance.
+#'
+#' The double-centered distances are always used with the allowable values of
+#' `dist.mat` and `treat.dist.mat`. When a distance matrix is supplied to either
+#' argument, they are used only if the distance is of negative type (e.g., the
+#' Euclidean or Manhattan distance), which is checked using its eigenvalues;
+#' otherwise, the uncentered distances are used, as in previous versions, and the
+#' optimization may fail to converge.
+#'
 #' ## Reproducibility
 #'
 #' Although there are no stochastic components to the optimization, \pkg{osqp}
@@ -164,8 +189,11 @@
 #' \pkgfun{osqp}{osqpSettings} for details.
 #'
 #' @note
-#' Sometimes the optimization can fail to converge because the problem is
-#' not convex. A warning will be displayed if so. Because the optimization is
+#' Sometimes the optimization can fail to converge, in which case a warning
+#' will be displayed. This is uncommon unless the constraints requested by
+#' `moments`, `int`, or `quantile` cannot all be satisfied (e.g., in small
+#' samples) or a distance matrix supplied to `dist.mat` is not of negative type
+#' (see *Convexity* in Details). Because the optimization is
 #' deterministic (see the *Reproducibility* section above), re-fitting without
 #' changing anything will reproduce the failure; increasing `max_iter` or changing
 #' `adaptive_rho_interval` may help instead. If the method repeatedly fails, you
@@ -244,8 +272,11 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
   }
 
   d <- ...get("dist.mat", "scaled_euclidean")
+  user_dist <- !rlang::is_string(d)
 
-  if (rlang::is_string(d)) {
+  if (!user_dist) {
+    d <- arg::match_arg(d, weightit_distances(), .arg = "dist.mat")
+
     d <- transform_covariates(data = covs, method = d,
                               s.weights = s.weights, discarded = !subset) |>
       eucdist_internal() |>
@@ -264,7 +295,12 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
     }
   }
 
-  d <- unname(d[subset, subset, drop = FALSE])
+  #`d` is double-centered so the problem is convex, unless it is a user-supplied
+  #distance that is not of negative type; see `.subset_dist()`
+  d_sub <- .subset_dist(d, subset, check = user_dist)
+  d <- d_sub$d
+  convex <- d_sub$centered
+  rm(d_sub)
 
   covs <- covs[subset, , drop = FALSE]
   treat <- treat[subset]
@@ -284,6 +320,7 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
 
   lambda <- ...get("lambda", 1e-4)
   arg::arg_number(lambda)
+  lambda <- .check_neg_lambda(lambda, convex)
 
   moments <- ...get("moments", 0)
   int <- isTRUE(...get("int", FALSE))
@@ -321,14 +358,18 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
       nn <- nn + tcrossprod(s.weights_n_0 - s.weights_n_1)
     }
 
-    P <- -d * nn
+    P <- -2 * d * nn
 
     q <- ((s.weights * 2 / n) %*% d) * (s.weights_n_0 + s.weights_n_1)
 
-    #Constraints for positivity and sum of weights
-    Amat <- cbind(diag(n), s.weights_n_0, s.weights_n_1)
-    lvec <- c(ifelse(sw0, 1, min.w), 1, 1)
-    uvec <- c(ifelse(sw0, 1, Inf), 1, 1)
+    #Constraints on the sum of the weights; the bounds on the weights are added
+    #by `.osqp_constraints()`
+    Amat <- cbind(s.weights_n_0, s.weights_n_1)
+    lvec <- c(1, 1)
+    uvec <- c(1, 1)
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -359,13 +400,16 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
   else if (estimand == "ATT") {
     nn <- tcrossprod(s.weights_n_0[t0])
 
-    P <- -d[t0, t0, drop = FALSE] * nn
+    P <- -2 * d[t0, t0, drop = FALSE] * nn
 
     q <- 2 * (s.weights_n_1[t1] %*% d[t1, t0, drop = FALSE]) * s.weights_n_0[t0]
 
-    Amat <- cbind(diag(n0), s.weights_n_0[t0])
-    lvec <- c(ifelse(sw0[t0], 1, min.w), 1)
-    uvec <- c(ifelse(sw0[t0], 1, Inf), 1)
+    Amat <- cbind(s.weights_n_0[t0])
+    lvec <- 1
+    uvec <- 1
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0[t0]
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -396,13 +440,16 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
   else if (estimand == "ATC") {
     nn <- tcrossprod(s.weights_n_1[t1])
 
-    P <- -d[t1, t1, drop = FALSE] * nn
+    P <- -2 * d[t1, t1, drop = FALSE] * nn
 
     q <- 2 * (s.weights_n_0[t0] %*% d[t0, t1, drop = FALSE]) * s.weights_n_1[t1]
 
-    Amat <- cbind(diag(n1), s.weights_n_1[t1])
-    lvec <- c(ifelse(sw0[t1], 1, min.w), 1)
-    uvec <- c(ifelse(sw0[t1], 1, Inf), 1)
+    Amat <- cbind(s.weights_n_1[t1])
+    lvec <- 1
+    uvec <- 1
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0[t1]
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -431,43 +478,26 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
     }
   }
 
-  #Add weight penalty
+  rm(d, nn)
+
+  #Add weight penalty. `P` is twice the matrix of the quadratic form, because
+  #`osqp` minimizes x'Px/2 + q'x, so the penalty is not halved.
   if (lambda < 0) {
-    # es <- eigen(P, symmetric = TRUE)
-    # esv <- es$values
-    #
-    # tol <- nrow(P) * max(abs(esv)) * .Machine$double.eps
-    #
-    # if (!all(esv > tol)) {
-    #   tau <- pmax(0, 2 * tol - esv)
-    #   P <- P + tcrossprod(es$vectors %*% diag(sqrt(tau), nrow(P)))
-    # }
-
-    #Find lambda to make P PSD
-    e <- eigen(P, symmetric = TRUE, only.values = TRUE)
-    e.min <- min(e$values)
-
-    if (e.min < 0) {
-      diag(P) <- diag(P) - e.min + .Machine$double.eps
-    }
+    #Only reached when the problem is not convex; see `.check_neg_lambda()`
+    diag(P) <- diag(P) + .neg_lambda_penalty(P)
   }
   else if (lambda != 0) {
     diag(P) <- switch(estimand,
-                      ATE = diag(P) + lambda * (s.weights_n_0 + s.weights_n_1)^2 / 2,
-                      ATT = diag(P) + lambda * s.weights_n_0[t0]^2 / 2,
-                      ATC = diag(P) + lambda * s.weights_n_1[t1]^2 / 2)
+                      ATE = diag(P) + lambda * (s.weights_n_0 + s.weights_n_1)^2,
+                      ATT = diag(P) + lambda * s.weights_n_0[t0]^2,
+                      ATC = diag(P) + lambda * s.weights_n_1[t1]^2)
   }
 
-  unbounded <- lvec == -Inf & uvec == Inf
-
-  if (any(unbounded)) {
-    Amat <- Amat[, !unbounded, drop = FALSE]
-    lvec <- lvec[!unbounded]
-    uvec <- uvec[!unbounded]
-  }
+  P <- .osqp_P(P)
+  A <- .osqp_constraints(Amat, lvec, uvec, min.w = min.w, fixed = w_fixed)
 
   verbosely({
-    opt.out <- osqp::solve_osqp(P = 2 * P, q = q, A = t(Amat), l = lvec, u = uvec,
+    opt.out <- osqp::solve_osqp(P = P, q = q, A = A$A, l = A$l, u = A$u,
                                 pars = options.list)
   }, verbose = verbose)
 
@@ -508,8 +538,11 @@ weightit2energy.cens <- function(covs, treat, s.weights, subset, missing, verbos
   }
 
   d <- ...get("dist.mat", "scaled_euclidean")
+  user_dist <- !rlang::is_string(d)
 
-  if (rlang::is_string(d)) {
+  if (!user_dist) {
+    d <- arg::match_arg(d, weightit_distances(), .arg = "dist.mat")
+
     d <- transform_covariates(data = covs, method = d,
                               s.weights = s.weights, discarded = !subset) |>
       eucdist_internal() |>
@@ -528,7 +561,12 @@ weightit2energy.cens <- function(covs, treat, s.weights, subset, missing, verbos
     }
   }
 
-  d <- unname(d[subset, subset, drop = FALSE])
+  #`d` is double-centered so the problem is convex, unless it is a user-supplied
+  #distance that is not of negative type; see `.subset_dist()`
+  d_sub <- .subset_dist(d, subset, check = user_dist)
+  d <- d_sub$d
+  convex <- d_sub$centered
+  rm(d_sub)
 
   covs <- covs[subset, , drop = FALSE]
   cens <- .make_cens_treat(treat)[subset]
@@ -551,6 +589,7 @@ weightit2energy.cens <- function(covs, treat, s.weights, subset, missing, verbos
 
   lambda <- ...get("lambda", 1e-4)
   arg::arg_number(lambda)
+  lambda <- .check_neg_lambda(lambda, convex)
 
   moments <- ...get("moments", 0)
   int <- isTRUE(...get("int", FALSE))
@@ -581,14 +620,18 @@ weightit2energy.cens <- function(covs, treat, s.weights, subset, missing, verbos
 
   #Dropping the w-free term of the energy distance leaves
   #  2 * m' d r - m' d m,   m = masses on the uncensored, r = masses on everyone
-  P <- -d[u, u, drop = FALSE] * tcrossprod(s.weights_n[u])
+  P <- -2 * d[u, u, drop = FALSE] * tcrossprod(s.weights_n[u])
 
   q <- 2 * drop(s.weights_n %*% d[, u, drop = FALSE]) * s.weights_n[u]
 
-  #Constraints for positivity and sum of weights
-  Amat <- cbind(diag(nu), s.weights_n[u])
-  lvec <- c(ifelse(sw0[u], 1, min.w), 1)
-  uvec <- c(ifelse(sw0[u], 1, Inf), 1)
+  #Constraints on the sum of the weights; the bounds on the weights are added by
+  #`.osqp_constraints()`
+  Amat <- cbind(s.weights_n[u])
+  lvec <- 1
+  uvec <- 1
+
+  #Units with sampling weights of 0 have their weights fixed at 1
+  w_fixed <- sw0[u]
 
   if (add_constraints) {
     #Exactly balance moments, interactions, and/or quantiles against the full
@@ -618,30 +661,23 @@ weightit2energy.cens <- function(covs, treat, s.weights, subset, missing, verbos
     uvec <- c(uvec, targets + sds * tols)
   }
 
-  #Add weight penalty
-  if (lambda < 0) {
-    #Find lambda to make P PSD
-    e <- eigen(P, symmetric = TRUE, only.values = TRUE)
-    e.min <- min(e$values)
+  rm(d)
 
-    if (e.min < 0) {
-      diag(P) <- diag(P) - e.min + .Machine$double.eps
-    }
+  #Add weight penalty. `P` is twice the matrix of the quadratic form, because
+  #`osqp` minimizes x'Px/2 + q'x, so the penalty is not halved.
+  if (lambda < 0) {
+    #Only reached when the problem is not convex; see `.check_neg_lambda()`
+    diag(P) <- diag(P) + .neg_lambda_penalty(P)
   }
   else if (lambda != 0) {
-    diag(P) <- diag(P) + lambda * s.weights_n[u]^2 / 2
+    diag(P) <- diag(P) + lambda * s.weights_n[u]^2
   }
 
-  unbounded <- lvec == -Inf & uvec == Inf
-
-  if (any(unbounded)) {
-    Amat <- Amat[, !unbounded, drop = FALSE]
-    lvec <- lvec[!unbounded]
-    uvec <- uvec[!unbounded]
-  }
+  P <- .osqp_P(P)
+  A <- .osqp_constraints(Amat, lvec, uvec, min.w = min.w, fixed = w_fixed)
 
   verbosely({
-    opt.out <- osqp::solve_osqp(P = 2 * P, q = q, A = t(Amat), l = lvec, u = uvec,
+    opt.out <- osqp::solve_osqp(P = P, q = q, A = A$A, l = A$l, u = A$u,
                                 pars = options.list)
   }, verbose = verbose)
 
@@ -676,8 +712,11 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
   }
 
   d <- ...get("dist.mat", "scaled_euclidean")
+  user_dist <- !rlang::is_string(d)
 
-  if (rlang::is_string(d)) {
+  if (!user_dist) {
+    d <- arg::match_arg(d, weightit_distances(), .arg = "dist.mat")
+
     d <- transform_covariates(data = covs, method = d,
                               s.weights = s.weights, discarded = !subset) |>
       eucdist_internal() |>
@@ -696,7 +735,12 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
 
   }
 
-  d <- unname(d[subset, subset, drop = FALSE])
+  #`d` is double-centered so the problem is convex, unless it is a user-supplied
+  #distance that is not of negative type; see `.subset_dist()`
+  d_sub <- .subset_dist(d, subset, check = user_dist)
+  d <- d_sub$d
+  convex <- d_sub$centered
+  rm(d_sub)
 
   covs <- covs[subset, , drop = FALSE]
   treat <- factor(treat[subset])
@@ -713,6 +757,7 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
 
   lambda <- ...get("lambda", 1e-4)
   arg::arg_number(lambda)
+  lambda <- .check_neg_lambda(lambda, convex)
 
   moments <- ...get("moments", 0)
   int <- isTRUE(...get("int", FALSE))
@@ -755,14 +800,18 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
                                    numeric(n)))
     }
 
-    P <- -d * nn
+    P <- -2 * d * nn
 
     q <- ((s.weights * 2 / n) %*% d) * rowSums(s.weights_n_t)
 
-    #Constraints for positivity and sum of weights
-    Amat <- cbind(diag(n), s.weights_n_t)
-    lvec <- c(ifelse(sw0, 1, min.w), rep.int(1, length(levels_treat)))
-    uvec <- c(ifelse(sw0, 1, Inf),   rep.int(1, length(levels_treat)))
+    #Constraints on the sum of the weights; the bounds on the weights are added
+    #by `.osqp_constraints()`
+    Amat <- cbind(s.weights_n_t)
+    lvec <- rep.int(1, length(levels_treat))
+    uvec <- rep.int(1, length(levels_treat))
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -798,14 +847,17 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
 
     nn <- tcrossprod(s.weights_n_t[!in_focal, non_focal, drop = FALSE])
 
-    P <- -d[!in_focal, !in_focal, drop = FALSE] * nn
+    P <- -2 * d[!in_focal, !in_focal, drop = FALSE] * nn
 
     q <- 2 * (s.weights_n_t[in_focal, focal] %*% d[in_focal, !in_focal, drop = FALSE]) *
       rowSums(s.weights_n_t[!in_focal, non_focal, drop = FALSE])
 
-    Amat <- cbind(diag(sum(!in_focal)), s.weights_n_t[!in_focal, non_focal])
-    lvec <- c(ifelse(sw0[!in_focal], 1, min.w), rep.int(1, length(non_focal)))
-    uvec <- c(ifelse(sw0[!in_focal], 1, Inf), rep.int(1, length(non_focal)))
+    Amat <- cbind(s.weights_n_t[!in_focal, non_focal])
+    lvec <- rep.int(1, length(non_focal))
+    uvec <- rep.int(1, length(non_focal))
+
+    #Units with sampling weights of 0 have their weights fixed at 1
+    w_fixed <- sw0[!in_focal]
 
     if (add_constraints) {
       #Exactly balance moments, interactions, and/or quantiles
@@ -836,31 +888,25 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
     }
   }
 
-  #Add weight penalty
+  rm(d, nn)
+
+  #Add weight penalty. `P` is twice the matrix of the quadratic form, because
+  #`osqp` minimizes x'Px/2 + q'x, so the penalty is not halved.
   if (lambda < 0) {
-    #Find lambda to make P PSD
-    e <- eigen(P, symmetric = TRUE, only.values = TRUE)
-    e.min <- min(e$values)
-    if (e.min < 0) {
-      diag(P) <- diag(P) - e.min + .Machine$double.eps
-    }
+    #Only reached when the problem is not convex; see `.check_neg_lambda()`
+    diag(P) <- diag(P) + .neg_lambda_penalty(P)
   }
   else if (lambda != 0) {
     diag(P) <- switch(estimand,
-                      ATE = diag(P) + lambda * rowSums(s.weights_n_t)^2 / 2,
-                      ATT = diag(P) + lambda * rowSums(s.weights_n_t[!in_focal, non_focal, drop = FALSE])^2 / 2)
+                      ATE = diag(P) + lambda * rowSums(s.weights_n_t)^2,
+                      ATT = diag(P) + lambda * rowSums(s.weights_n_t[!in_focal, non_focal, drop = FALSE])^2)
   }
 
-  unbounded <- lvec == -Inf & uvec == Inf
-
-  if (any(unbounded)) {
-    Amat <- Amat[, !unbounded, drop = FALSE]
-    lvec <- lvec[!unbounded]
-    uvec <- uvec[!unbounded]
-  }
+  P <- .osqp_P(P)
+  A <- .osqp_constraints(Amat, lvec, uvec, min.w = min.w, fixed = w_fixed)
 
   verbosely({
-    opt.out <- osqp::solve_osqp(P = 2 * P, q = q, A = t(Amat), l = lvec, u = uvec,
+    opt.out <- osqp::solve_osqp(P = P, q = q, A = A$A, l = A$l, u = A$u,
                                 pars = options.list)
   }, verbose = verbose)
 
@@ -896,8 +942,11 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
   }
 
   Xdist <- ...get("dist.mat", "scaled_euclidean")
+  user_Xdist <- !rlang::is_string(Xdist)
 
-  if (rlang::is_string(Xdist)) {
+  if (!user_Xdist) {
+    Xdist <- arg::match_arg(Xdist, weightit_distances(), .arg = "dist.mat")
+
     Xdist <- transform_covariates(data = covs, method = Xdist,
                                   s.weights = s.weights, discarded = !subset) |>
       eucdist_internal() |>
@@ -915,9 +964,22 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
     }
   }
 
-  Xdist <- unname(Xdist[subset, subset, drop = FALSE])
+  #The distance covariance uses the double-centered distances by definition. The
+  #two energy distances use them so the problem is convex, unless a user-supplied
+  #distance is not of negative type; see `.subset_dist()`
+  X_sub <- .subset_dist(Xdist, subset, check = user_Xdist)
+  Xdist <- X_sub$d
+  convex_X <- X_sub$centered
+  rm(X_sub)
 
-  if (is_null(...get("treat.dist.mat"))) {
+  XA <- {
+    if (convex_X) Xdist
+    else .double_center(Xdist)
+  }
+
+  user_Adist <- is_not_null(...get("treat.dist.mat"))
+
+  if (!user_Adist) {
     Adist <- eucdist_internal(X = treat / sqrt(col.w.v(treat, s.weights)))
   }
   else {
@@ -934,7 +996,15 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
     }
   }
 
-  Adist <- unname(Adist[subset, subset, drop = FALSE])
+  A_sub <- .subset_dist(Adist, subset, check = user_Adist)
+  Adist <- A_sub$d
+  convex_A <- A_sub$centered
+  rm(A_sub)
+
+  AA <- {
+    if (convex_A) Adist
+    else .double_center(Adist)
+  }
 
   covs <- covs[subset, , drop = FALSE]
   treat <- treat[subset]
@@ -951,6 +1021,7 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
 
   lambda <- ...get("lambda", 1e-4)
   arg::arg_number(lambda)
+  lambda <- .check_neg_lambda(lambda, convex_X && convex_A)
 
   moments <- ...get("moments", 0)
   int <- isTRUE(...get("int", FALSE))
@@ -964,26 +1035,12 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
 
   options.list <- .process_osqp_settings(verbose = verbose, ...)
 
-  d.moments <- max(...get("d.moments", 0), moments)
+  d.moments <- ...get("d.moments", 0)
   arg::arg_count(d.moments)
+  d.moments <- max(d.moments, moments)
 
   dimension.adj <- ...get("dimension.adj", TRUE)
   arg::arg_flag(dimension.adj)
-
-  Xmeans <- colMeans(Xdist)
-  Xgrand_mean <- mean(Xmeans)
-  XA <- Xdist + Xgrand_mean - outer(Xmeans, Xmeans, "+")
-
-  Ameans <- colMeans(Adist)
-  Agrand_mean <- mean(Ameans)
-  AA <- Adist + Agrand_mean - outer(Ameans, Ameans, "+")
-
-  Pdcow <- XA * AA / n^2
-  PebA <- -Adist / n^2
-  PebX <- -Xdist / n^2
-
-  qebA <- drop(s.weights %*% Adist) * 2 / n^2
-  qebX <- drop(s.weights %*% Xdist) * 2 / n^2
 
   Q_energy_A_adj <- {
     if (dimension.adj) 1 / (1 + sqrt(ncol(covs)))
@@ -992,21 +1049,20 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
 
   Q_energy_X_adj <- 1 - Q_energy_A_adj
 
-  PebA[] <- PebA * Q_energy_A_adj
-  PebX[] <- PebX * Q_energy_X_adj
+  P <- (XA * AA - Q_energy_A_adj * Adist - Q_energy_X_adj * Xdist) *
+    (2 * tcrossprod(s.weights / n))
 
-  qebA[] <- qebA * Q_energy_A_adj
-  qebX[] <- qebX * Q_energy_X_adj
+  q <- (Q_energy_A_adj * drop(s.weights %*% Adist) +
+          Q_energy_X_adj * drop(s.weights %*% Xdist)) * s.weights * 2 / n^2
 
-  P <- Pdcow + PebA + PebX
-  q <- qebA + qebX
+  rm(XA, AA, Xdist, Adist)
 
-  P[] <- P * tcrossprod(s.weights)
-  q[] <- q * s.weights
+  Amat <- cbind(s.weights)
+  lvec <- n
+  uvec <- n
 
-  Amat <- cbind(diag(n), s.weights)
-  lvec <- c(ifelse(sw0, 1, min.w), n)
-  uvec <- c(ifelse(sw0, 1, Inf), n)
+  #Units with sampling weights of 0 have their weights fixed at 1
+  w_fixed <- sw0
 
   if (d.moments > 0) {
     d.covs <- .apply_moments_int_quantile(covs, moments = d.moments)
@@ -1036,30 +1092,21 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
     uvec <- c(uvec, rep.int(tols, ncol(covs)))
   }
 
-  #Add weight penalty
+  #Add weight penalty. `P` is twice the matrix of the quadratic form, because
+  #`osqp` minimizes x'Px/2 + q'x, so the penalty is not halved.
   if (lambda < 0) {
-    #Find lambda to make P PSD
-    e <- eigen(P, symmetric = TRUE, only.values = TRUE)
-    e.min <- min(e$values)
-
-    if (e.min < 0) {
-      diag(P) <- diag(P) - e.min + .Machine$double.eps
-    }
+    #Only reached when the problem is not convex; see `.check_neg_lambda()`
+    diag(P) <- diag(P) + .neg_lambda_penalty(P)
   }
   else if (lambda != 0) {
-    diag(P) <- diag(P) + lambda * (s.weights / n)^2 / 2
+    diag(P) <- diag(P) + lambda * (s.weights / n)^2
   }
 
-  unbounded <- lvec == -Inf & uvec == Inf
-
-  if (any(unbounded)) {
-    Amat <- Amat[, !unbounded, drop = FALSE]
-    lvec <- lvec[!unbounded]
-    uvec <- uvec[!unbounded]
-  }
+  P <- .osqp_P(P)
+  A <- .osqp_constraints(Amat, lvec, uvec, min.w = min.w, fixed = w_fixed)
 
   verbosely({
-    opt.out <- osqp::solve_osqp(P = 2 * P, q = q, A = t(Amat), l = lvec, u = uvec,
+    opt.out <- osqp::solve_osqp(P = P, q = q, A = A$A, l = A$l, u = A$u,
                                 pars = options.list)
   }, verbose = verbose)
 
@@ -1078,4 +1125,84 @@ weightit2energy.cont <- function(covs, treat, s.weights, subset, missing, verbos
   opt.out$lambda <- lambda
 
   list(w = w, fit.obj = opt.out)
+}
+
+#Subsets the distance matrix `d` to the units in `subset` and double-centers
+#the result, returning a list with the matrix, `d`, and whether it was centered,
+#`centered`. Double-centering returns HdH with H = I - 11'/n, i.e., subtracts the
+#row and column means and adds the grand mean.
+#
+#The energy distance enters the quadratic programs only through the masses of
+#each weighted group, which sum to 1, and of its target, which also sum to 1 (or,
+#for the difference between two groups, sum to 0). For such masses, replacing
+#`d` with HdH changes the objective only by a constant, so the solution is the
+#same. When `d` contains Euclidean distances, possibly after a linear
+#transformation of the covariates, -d has negative eigenvalues but -HdH is
+#positive semidefinite, so the problem is convex in the form OSQP requires. This
+#holds more generally for any distance of negative type (e.g., the Manhattan
+#distance), but not for an arbitrary distance supplied to `dist.mat`. For such a
+#distance, the centered form fails more often than the uncentered one, so when
+#`check = TRUE`, the uncentered subset is returned unless `.is_negative_type()`
+#says otherwise.
+#
+#The centering is done column by column on the subset, which this function
+#owns, so R modifies it in place rather than creating a second n x n matrix.
+#That only works here; in a separate function the subset would be copied.
+.subset_dist <- function(d, subset, center = TRUE, check = FALSE) {
+  ds <- unname(d[subset, subset, drop = FALSE])
+
+  if (!center) {
+    return(list(d = ds, centered = FALSE))
+  }
+
+  r <- rowMeans(ds) - mean(ds) / 2
+
+  for (j in seq_along(r)) {
+    ds[, j] <- ds[, j] - r - r[j]
+  }
+
+  if (check && !.is_negative_type(ds)) {
+    rm(ds)
+
+    return(list(d = unname(d[subset, subset, drop = FALSE]), centered = FALSE))
+  }
+
+  list(d = ds, centered = TRUE)
+}
+
+.double_center <- function(d) {
+  .subset_dist(d, seq_len(nrow(d)))$d
+}
+
+#Whether the distance matrix whose double-centered form is `dc` is of negative
+#type, i.e., whether -dc is positive semidefinite up to rounding
+.is_negative_type <- function(dc) {
+  e <- eigen(dc, symmetric = TRUE, only.values = TRUE)$values
+
+  max(e) <= sqrt(.Machine$double.eps) * max(abs(e))
+}
+
+#A negative `lambda` requests the smallest penalty that makes the quadratic
+#program convex. When the program is already convex, as it is unless a
+#user-supplied distance is not of negative type, no penalty is needed, so
+#`lambda` is set to 0.
+.check_neg_lambda <- function(lambda, convex) {
+  if (lambda < 0 && convex) {
+    arg::wrn("a negative {.arg lambda} requests the smallest penalty that makes the optimization problem convex, but the problem is already convex; setting {.code lambda = 0}")
+    return(0)
+  }
+
+  lambda
+}
+
+#The penalty added to the diagonal of `P` when `lambda` is negative, the
+#smallest that makes `P` positive semidefinite
+.neg_lambda_penalty <- function(P) {
+  e.min <- min(eigen(P, symmetric = TRUE, only.values = TRUE)$values)
+
+  if (e.min < 0) {
+    return(.Machine$double.eps - e.min)
+  }
+
+  0
 }

@@ -393,3 +393,53 @@ test_that("Continuous treatment is not supported", {
              data = test_data, method = "cfd")
   }, "binary or multinomial", ignore.case = TRUE)
 })
+
+test_that("The energy kernel gives the same weights centered and uncentered", {
+  skip_if_not_installed("osqp")
+
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))[1:200, ]
+
+  for (lambda in c(1e-4, .5)) {
+    fit <- function() {
+      weightit(A ~ X1 + X2 + X3 + X4 + X5, data = test_data,
+               method = "cfd", kernel = "energy", lambda = lambda,
+               include.obj = TRUE)
+    }
+
+    W_unc <- with_mocked_bindings(fit(), .double_center = function(d) d)
+    W <- expect_no_condition(fit())
+
+    expect_identical(W_unc$obj$info$status, "solved")
+    expect_identical(W$obj$info$status, "solved")
+    expect_equal(W$weights, W_unc$weights, tolerance = 1e-6)
+
+    expect_equal(W$weights,
+                 weightit(A ~ X1 + X2 + X3 + X4 + X5, data = test_data,
+                          method = "energy", lambda = lambda)$weights,
+                 tolerance = 1e-6)
+  }
+})
+
+test_that("A negative lambda is set to 0 with a warning", {
+  skip_if_not_installed("osqp")
+
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))[1:200, ]
+
+  for (kernel in c("energy", "gaussian")) {
+    expect_warning({
+      W <- weightit(A ~ X1 + X2 + X3 + X4 + X5, data = test_data,
+                    method = "cfd", kernel = kernel, lambda = -1,
+                    include.obj = TRUE)
+    }, "already convex")
+
+    expect_equal(W$obj$lambda, 0)
+    expect_equal(W$weights,
+                 weightit(A ~ X1 + X2 + X3 + X4 + X5, data = test_data,
+                          method = "cfd", kernel = kernel, lambda = 0)$weights,
+                 tolerance = 1e-8)
+  }
+
+  expect_error(weightit(A ~ X1 + X2, data = test_data, method = "cfd",
+                        kernel = "foo"),
+               "`kernel` should be one of", fixed = TRUE)
+})

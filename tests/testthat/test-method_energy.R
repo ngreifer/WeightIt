@@ -467,3 +467,124 @@ test_that("Continuous treatment: configurations", {
                          sw = c(FALSE, TRUE))
   )
 })
+
+test_that("Double-centering makes Euclidean distances negative semidefinite", {
+  set.seed(1)
+  X <- matrix(rnorm(60), ncol = 3)
+  d <- unname(as.matrix(dist(X)))
+  dc <- .double_center(d)
+
+  expect_equal(rowMeans(dc), rep(0, nrow(d)), tolerance = 1e-10)
+  expect_lt(min(eigen(-d, symmetric = TRUE, only.values = TRUE)$values), -1e-2)
+  expect_gt(min(eigen(-dc, symmetric = TRUE, only.values = TRUE)$values), -1e-10)
+  expect_true(.is_negative_type(dc))
+
+  # The Chebyshev distance is not of negative type, and on these data centering
+  # does not remove its negative curvature
+  expect_false(.is_negative_type(.double_center(as.matrix(dist(X, "maximum")))))
+})
+
+test_that("Centered and uncentered quadratic programs give the same weights", {
+  skip_if_not_installed("osqp")
+  skip_if_not_installed("patrick")
+
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))[1:200, ]
+  test_data$C <- as.numeric(test_data$X5 == 1 & test_data$X1 > 0)
+
+  # A user-supplied Euclidean distance matrix is centered, unless
+  # `.is_negative_type()` says it is not of negative type, in which case the
+  # uncentered program, as used before centering was introduced, is solved
+  D <- dist(scale(test_data[c("X1", "X2", "X3", "X4", "X5")]))
+  DA <- dist(test_data$Ac)
+
+  fit <- function(formula, estimand, lambda) {
+    weightit(formula, data = test_data, method = "energy", estimand = estimand,
+             dist.mat = D, treat.dist.mat = DA, lambda = lambda,
+             include.obj = TRUE)
+  }
+
+  patrick::with_parameters_test_that(
+    "Energy: {treat}, estimand = {estimand}, lambda = {lambda}",
+    {
+      f <- switch(treat,
+                  binary = A ~ X1 + X2 + X3 + X4 + X5,
+                  multi = Am ~ X1 + X2 + X3 + X4 + X5,
+                  continuous = Ac ~ X1 + X2 + X3 + X4 + X5,
+                  censoring = .cens(C) ~ X1 + X2 + X3 + X4 + X5)
+
+      W_unc <- with_mocked_bindings(fit(f, estimand, lambda),
+                                    .is_negative_type = function(dc) FALSE)
+      W <- expect_no_condition(fit(f, estimand, lambda))
+
+      expect_identical(W_unc$obj$info$status, "solved")
+      expect_identical(W$obj$info$status, "solved")
+      expect_equal(W$weights, W_unc$weights, tolerance = 1e-6)
+    },
+    .cases = rbind(
+      expand.grid(treat = "binary", estimand = c("ATE", "ATT", "ATC"),
+                  lambda = c(1e-4, .5), stringsAsFactors = FALSE),
+      expand.grid(treat = c("multi", "continuous", "censoring"), estimand = "ATE",
+                  lambda = 1e-4, stringsAsFactors = FALSE)
+    )
+  )
+})
+
+test_that("Sampling weights no longer make the optimization fail", {
+  skip_if_not_installed("osqp")
+
+  # The uncentered program reaches the maximum number of iterations on these data
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))[1:200, ]
+
+  W <- expect_no_condition({
+    weightit(A ~ X1 + X2 + X3 + X4 + X5, data = test_data,
+             method = "energy", estimand = "ATE", s.weights = "SW",
+             include.obj = TRUE)
+  })
+
+  expect_identical(W$obj$info$status, "solved")
+  expect_balance_improved(W)
+})
+
+test_that("A negative lambda is set to 0 unless the problem is not convex", {
+  skip_if_not_installed("osqp")
+
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))[1:200, ]
+  X <- scale(test_data[c("X1", "X2", "X3", "X4", "X5")])
+
+  fit <- function(f, lambda, ...) {
+    weightit(f, data = test_data, method = "energy", lambda = lambda,
+             include.obj = TRUE, ...)
+  }
+
+  for (f in list(A ~ X1 + X2 + X3 + X4 + X5, Am ~ X1 + X2 + X3 + X4 + X5,
+                 Ac ~ X1 + X2 + X3 + X4 + X5)) {
+    expect_warning(W <- fit(f, -1), "already convex")
+    expect_equal(W$obj$lambda, 0)
+    expect_equal(W$weights, fit(f, 0)$weights, tolerance = 1e-8)
+  }
+
+  # The Chebyshev distance is not of negative type, so the problem is not convex
+  # and the penalty is applied
+  D <- dist(X, "maximum")
+  expect_false(.is_negative_type(.double_center(as.matrix(D))))
+
+  W <- expect_no_warning(fit(A ~ X1 + X2 + X3 + X4 + X5, -1, dist.mat = D))
+  expect_equal(W$obj$lambda, -1)
+  expect_not_equal(W$weights,
+                   suppressWarnings(fit(A ~ X1 + X2 + X3 + X4 + X5, 0, dist.mat = D))$weights,
+                   tolerance = 1e-4)
+})
+
+test_that("Invalid distance arguments are reported by name", {
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))[1:50, ]
+
+  expect_error(weightit(A ~ X1 + X2, data = test_data, method = "energy",
+                        dist.mat = "foo"),
+               "`dist.mat` should be one of", fixed = TRUE)
+  expect_error(weightit(Ac ~ X1 + X2, data = test_data, method = "energy",
+                        dist.mat = "foo"),
+               "`dist.mat` should be one of", fixed = TRUE)
+  expect_error(weightit(Ac ~ X1 + X2, data = test_data, method = "energy",
+                        d.moments = -1),
+               "`d.moments` must be a count", fixed = TRUE)
+})

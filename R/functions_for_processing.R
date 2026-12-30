@@ -489,6 +489,33 @@
   A
 }
 
+#The constraints for `osqp::solve_osqp()`. `Amat` has a column of coefficients
+#for each constraint other than the bounds on the weights, and `lvec` and `uvec`
+#hold their lower and upper limits. The bounds on the weights are added here, as
+#a sparse identity matrix, which avoids the n x n dense matrix `diag(n)` (and its
+#transpose): each weight is at least `min.w`, except those for which `fixed` is
+#`TRUE`, which are fixed at 1. Rows with no finite limit are dropped.
+.osqp_constraints <- function(Amat, lvec, uvec, min.w, fixed) {
+  A <- rbind(Matrix::Diagonal(nrow(Amat)),
+             Matrix::Matrix(t(Amat), sparse = TRUE))
+
+  l <- c(ifelse(fixed, 1, min.w), lvec)
+  u <- c(ifelse(fixed, 1, Inf), uvec)
+
+  bounded <- l > -Inf | u < Inf
+
+  list(A = A[bounded, , drop = FALSE],
+       l = l[bounded],
+       u = u[bounded])
+}
+
+#Converts `P` to the sparse upper-triangular matrix `osqp::solve_osqp()` would
+#make from it. Doing so before the call lets the dense matrix be freed rather
+#than kept alongside the copies made inside `osqp`.
+.osqp_P <- function(P) {
+  Matrix::.m2sparse(P, "dtCMatrix")
+}
+
 .process_osqp_output <- function(opt.out, options.list) {
   if (identical(opt.out$info$status, "maximum iterations reached")) {
     arg::wrn('the optimization failed to converge. Try increasing {.arg max_iter} (current value: {options.list[["max_iter"]]})')
