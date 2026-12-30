@@ -443,3 +443,40 @@ test_that("A negative lambda is set to 0 with a warning", {
                         kernel = "foo"),
                "`kernel` should be one of", fixed = TRUE)
 })
+
+test_that("ATE weights target the sampling-weighted full sample (#99)", {
+  skip_if_not_installed("osqp")
+  skip_if_not_installed("patrick")
+
+  eps <- if (capabilities("long.double")) 1e-5 else 1e-3
+
+  test_data <- readRDS(test_path("fixtures", "test_data.rds"))
+
+  # Make the mean of the sampling weights differ across treatment groups, so a
+  # target that weights each group by its size differs from the right one
+  test_data$SW2 <- test_data$SW * ifelse(test_data$A == 1 | test_data$Am == "T", 4, 1)
+
+  covs <- as.matrix(test_data[c("X1", "X2", "X3", "X4", "X5")])
+  target <- colSums(covs * test_data$SW2) / sum(test_data$SW2)
+
+  patrick::with_parameters_test_that(
+    "cfd: treatment = {treat}",
+    {
+      W <- weightit(reformulate(c("X1", "X2", "X3", "X4", "X5"), treat),
+                    data = test_data, method = "cfd", estimand = "ATE",
+                    s.weights = "SW2", moments = 1)
+
+      w <- W$weights * W$s.weights
+
+      for (i in unique(W$treat)) {
+        in_i <- W$treat == i
+
+        expect_equal(colSums(covs[in_i, , drop = FALSE] * w[in_i]) / sum(w[in_i]),
+                     target,
+                     label = sprintf("weighted means in group %s", i),
+                     tolerance = eps)
+      }
+    },
+    treat = c("A", "Am")
+  )
+})

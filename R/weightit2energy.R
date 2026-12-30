@@ -311,6 +311,12 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
   t0 <- which(treat == 0)
   t1 <- which(treat == 1)
 
+  #The ATE target is the full sample weighted by the sampling weights, so it is
+  #computed before they are scaled to a mean of 1 within each treatment group
+  if (estimand == "ATE") {
+    s.weights_target <- s.weights / mean_fast(s.weights)
+  }
+
   s.weights[t0] <- s.weights[t0] / mean_fast(s.weights[t0])
   s.weights[t1] <- s.weights[t1] / mean_fast(s.weights[t1])
 
@@ -333,7 +339,7 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
 
     P <- -2 * d * nn
 
-    q <- ((s.weights * 2 / n) %*% d) * (s.weights_n_0 + s.weights_n_1)
+    q <- ((s.weights_target * 2 / n) %*% d) * (s.weights_n_0 + s.weights_n_1)
 
     #Constraints on the sum of the weights; the bounds on the weights are added
     #by `.osqp_constraints()`
@@ -350,9 +356,9 @@ weightit2energy <- function(covs, treat, s.weights, subset, estimand, focal,
                                           moments = moments,
                                           int = int,
                                           quantile = quantile,
-                                          s.weights = s.weights)
+                                          s.weights = s.weights_target)
 
-      targets <- col.w.m(covs, s.weights)
+      targets <- col.w.m(covs, s.weights_target)
 
       sds <- rep.int(1, ncol(covs))
 
@@ -749,6 +755,12 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
   treat_t <- matrix(0, nrow = n, ncol = length(levels_treat),
                     dimnames = list(NULL, levels_treat))
 
+  #The ATE target is the full sample weighted by the sampling weights, so it is
+  #computed before they are scaled to a mean of 1 within each treatment group
+  if (estimand == "ATE") {
+    s.weights_target <- s.weights / mean_fast(s.weights)
+  }
+
   for (t in levels_treat) {
     in_t <- which(treat == t)
     s.weights[in_t] <- s.weights[in_t] / mean_fast(s.weights[in_t])
@@ -775,7 +787,7 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
 
     P <- -2 * d * nn
 
-    q <- ((s.weights * 2 / n) %*% d) * rowSums(s.weights_n_t)
+    q <- ((s.weights_target * 2 / n) %*% d) * rowSums(s.weights_n_t)
 
     #Constraints on the sum of the weights; the bounds on the weights are added
     #by `.osqp_constraints()`
@@ -792,9 +804,9 @@ weightit2energy.multi <- function(covs, treat, s.weights, subset, estimand, foca
                                           moments = moments,
                                           int = int,
                                           quantile = quantile,
-                                          s.weights = s.weights)
+                                          s.weights = s.weights_target)
 
-      targets <- col.w.m(covs, s.weights)
+      targets <- col.w.m(covs, s.weights_target)
 
       sds <- rep.int(1, ncol(covs))
 
